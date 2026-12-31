@@ -153,3 +153,14 @@ fieldset .row{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.choice{
 .menu button:hover svg,.menu button:focus-visible svg{color:var(--ink)}
 @media(max-width:767px){.menu{gap:8px}.menu button{padding:20px 10px;gap:12px}.menu svg{width:30px;height:30px}.menu b{font-size:17px}.menu small{font-size:14px}}
 @media(max-width:339px){.menu{grid-template-columns:1fr}}
+
+/* нарисованные наборы фигур */
+.piece.drawn{stroke-linejoin:round;stroke-linecap:round;stroke-width:1.4}.drawn.w{fill:#fff;stroke:#222}.drawn.b{fill:#222;stroke:#e4e4e4}
+.drawn.outline{stroke-width:1.8}.drawn.outline.b{stroke:#222}.drawn.bold{stroke-width:2}
+.man.planned{opacity:.5;z-index:3}.man.planned~*{pointer-events:none}
+/* цветные плитки «Ещё» */
+.menu button{background:linear-gradient(160deg,color-mix(in srgb,var(--tone) 22%,var(--card)),var(--card) 70%)}
+.menu .plate{display:grid;place-items:center;width:64px;height:64px;border-radius:16px;background:var(--tone);flex:none}
+.menu .plate svg,.menu button:hover .plate svg,.menu button:focus-visible .plate svg{color:#fff}
+.menu button:hover:enabled{background:linear-gradient(160deg,color-mix(in srgb,var(--tone) 34%,var(--card)),var(--card) 80%);border-color:var(--tone);transform:translateY(-2px)}
+@media(max-width:767px){.menu .plate{width:54px;height:54px}}

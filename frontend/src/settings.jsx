@@ -5,7 +5,7 @@ import Icon from './icons.jsx';
 const OPTIONS = {
   theme: [['dark', 'Тёмная'], ['light', 'Светлая']],
   board: [['wood', 'Wood'], ['slate', 'Slate'], ['blue', 'Tournament'], ['cherry', 'Cherry'], ['marble', 'Marble'], ['night', 'Graphite'], ['walnut', 'Walnut'], ['ice', 'Ice']],
-  pieces: [['classic', 'Classic'], ['ivory', 'Ivory'], ['bold', 'Bold'], ['fine', 'Fine'], ['slate', 'Slate'], ['wine', 'Wine'], ['graphite', 'Graphite'], ['amber', 'Amber']],
+  pieces: [['classic', 'Classic'], ['modern', 'Modern'], ['bold', 'Bold'], ['outline', 'Outline'], ['rounded', 'Rounded'], ['serif', 'Serif'], ['geometric', 'Geometric'], ['solid', 'Solid'], ['ivory', 'Ivory'], ['bold', 'Bold'], ['fine', 'Fine'], ['slate', 'Slate'], ['wine', 'Wine'], ['graphite', 'Graphite'], ['amber', 'Amber']],
 };
 const listeners = new Set();
 let prefs = {};

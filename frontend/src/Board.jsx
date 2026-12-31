@@ -62,7 +62,7 @@ export default function Board({ moves, flip, own, premove, onPremove, onMove }) 
       return setArrows(a => a.some(x => x[0] === from && x[1] === sq) ? a.filter(x => x[0] !== from || x[1] !== sq) : [...a, [from, sq]]);
     }
     if (!drag) return;
-    if (sq && sq !== drag.from) { dropped.current = drag.from + sq; attempt(drag.from, sq); setSel(null); }
+    if (sq && sq !== drag.from) { dropped.current = mine ? drag.from + sq : null; attempt(drag.from, sq); setSel(null); }
     else if (drag.again) setSel(null);
     setDrag(null);
   };
@@ -76,10 +76,9 @@ export default function Board({ moves, flip, own, premove, onPremove, onMove }) 
     if (last.flags.includes('q')) slides['d' + rank] = 'a' + rank;
     if (last.captured) ghost = { sq: last.flags.includes('e') ? last.to[0] + rank : last.to, type: last.captured, color: last.color === 'w' ? 'b' : 'w' };
   }
-  const line = ([from, to], dashed) => {
+  const line = ([from, to]) => {
     const i = at(from), j = at(to);
-    return <line key={from + to + dashed} x1={i % 8 + .5} y1={Math.floor(i / 8) + .5} x2={j % 8 + .5} y2={Math.floor(j / 8) + .5}
-      stroke={dashed ? '#401717' : '#e0902a'} strokeWidth=".16" strokeDasharray={dashed ? '.3 .2' : undefined} opacity=".85" markerEnd={`url(#${dashed ? 'pre' : 'tip'})`} />;
+    return <line key={from + to} x1={i % 8 + .5} y1={Math.floor(i / 8) + .5} x2={j % 8 + .5} y2={Math.floor(j / 8) + .5} stroke="#e0902a" strokeWidth=".16" opacity=".85" markerEnd="url(#tip)" />;
   };
   return <div className="boardwrap" onContextMenu={e => e.preventDefault()}>
     <div className="board" ref={root} role="group" aria-label="Шахматная доска" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}>{cells.map((c, i) => {
@@ -94,11 +93,12 @@ export default function Board({ moves, flip, own, premove, onPremove, onMove }) 
         {c.p && <span key={from ? moves.length : 'still'} className={`man${from ? ' slide' : ''}${dragged ? ' drag' : ''}`}
           style={dragged ? { '--x': `${drag.x}px`, '--y': `${drag.y}px` } : from && { '--dx': `${(at(from) % 8 - i % 8) * 100}%`, '--dy': `${(Math.floor(at(from) / 8) - Math.floor(i / 8)) * 100}%` }}>
           <Piece {...c.p} /></span>}
+        {premove?.to === c.sq && piece(premove.from) && <span className="man planned"><Piece {...piece(premove.from)} /></span>}
       </button>;
     })}</div>
     <svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
-      <defs>{[['tip', '#e0902a'], ['pre', '#401717']].map(([id, fill]) => <marker key={id} id={id} viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5 0 10z" fill={fill} /></marker>)}</defs>
-      {arrows.map(a => line(a, false))}{premove && line([premove.from, premove.to], true)}
+      <defs><marker id="tip" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5 0 10z" fill="#e0902a" /></marker></defs>
+      {arrows.map(line)}
     </svg>
   </div>;
 }

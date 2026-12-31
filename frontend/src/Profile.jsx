@@ -22,18 +22,20 @@ export function Stats({ data, me }) {
     <table><thead><tr><th>Режим</th><th>Победы</th><th>Поражения</th><th>Ничьи</th></tr></thead>
       <tbody>{Object.entries(MODES).map(([k, label]) => { const list = data.games.filter(g => g.time_control === k); return <tr key={k}><td>{label}</td>
         {['Победа', 'Поражение', 'Ничья'].map(o => <td key={o}>{list.filter(g => outcome(g) === o).length}</td>)}</tr>; })}</tbody></table>
+    <p>Партий с ботами на этом устройстве: {read(`bots:${me.id}`, 0)}</p>
   </section>;
 }
 export function Progress({ data }) {
-  const { theme } = usePrefs(), [tc, setTc] = useState('blitz'), ref = useRef();
-  const rows = data.history.filter(h => h.time_control === tc);
+  const { theme } = usePrefs(), [tc, setTc] = useState(data.history.at(-1)?.time_control || 'blitz'), ref = useRef();
+  const played = data.history.filter(h => h.time_control === tc);
+  const rows = played.length === 1 ? [{ rating: 1500, rd: 350 }, ...played] : played; // из одной точки линию не построить
   const diff = rows.length ? Math.round(rows.at(-1).rating - 1500) : 0;
   useEffect(() => {
     if (!rows.length) return;
     const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-    const line = (f, extra) => ({ data: rows.map(f), borderColor: css('--ink'), pointRadius: rows.length < 2 ? 3 : 0, ...extra });
+    const line = (f, extra) => ({ data: rows.map(f), borderColor: css('--ink'), pointRadius: 3, ...extra });
     const axis = { ticks: { color: css('--muted') }, grid: { color: css('--line') } };
-    const chart = new Chart(ref.current, { type: 'line', data: { labels: rows.map(r => new Date(r.created_at).toLocaleDateString('ru')),
+    const chart = new Chart(ref.current, { type: 'line', data: { labels: rows.map(r => r.created_at ? new Date(r.created_at).toLocaleDateString('ru') : 'Старт'),
       datasets: [line(r => r.rating), line(r => r.rating + r.rd, { borderWidth: 0, fill: '+1', backgroundColor: css('--band') }), line(r => r.rating - r.rd, { borderWidth: 0 })] },
       options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: false } }, scales: { x: axis, y: axis } } });
     return () => chart.destroy();
@@ -41,7 +43,7 @@ export function Progress({ data }) {
   return <section className="card"><Title icon="trend">Статистика прогресса</Title>
     <div className="seg">{['blitz', 'bullet', 'rapid', 'classical'].map(k => <button key={k} aria-pressed={tc === k} onClick={() => setTc(k)}>{MODES[k]}</button>)}</div>
     {rows.length ? <><p>Изменение с начала: {diff > 0 && '+'}{diff}</p><div className="chart"><canvas ref={ref} role="img" aria-label="График рейтинга" /></div></>
-      : <Empty icon="trend" text="График появится после первой рейтинговой партии" />}</section>;
+      : <Empty icon="trend" text="В этом режиме ещё нет рейтинговых партий" />}</section>;
 }
 export function History({ data, onOpen }) {
   return <section className="card"><Title icon="history">История партий</Title>

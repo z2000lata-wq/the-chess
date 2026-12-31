@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Icon from './icons.jsx';
-import { MODES } from './data.js';
+import { LEVELS } from './bot.js';
+import { MODES, read, write } from './data.js';
 // ✱ сервер сейчас поддерживает только первый элемент; остальные требуют доработки бэкенда
 const TIMES = {
   blitz: ['3+2', '3 минуты', '5 минут', '5+3'], bullet: ['1 минута', '1+1', '2+1', '30 секунд'],
@@ -8,7 +9,8 @@ const TIMES = {
 };
 export default function ModeSelect({ me, onStart, onBack, onAuth }) {
   const [tc, setTc] = useState('blitz'), [rival, setRival] = useState(me ? 'online' : 'bot');
-  const start = () => rival === 'bot' ? onStart({ kind: 'bot' }) : me ? onStart({ kind: 'online', tc }) : onAuth(false);
+  const [level, setLevel] = useState(() => read('botLevel', 2));
+  const start = () => rival === 'bot' ? onStart({ kind: 'bot', level }) : me ? onStart({ kind: 'online', tc }) : onAuth(false);
   return <div className="stack modes">
     <div className="pagehead"><button className="square" aria-label="Назад" onClick={onBack}><Icon name="prev" /></button><h2>Новая партия</h2></div>
     <div className="grid2" role="group" aria-label="Режим">{Object.keys(TIMES).map(k => <button key={k} aria-pressed={tc === k} onClick={() => setTc(k)}>{MODES[k]}</button>)}</div>
@@ -19,6 +21,8 @@ export default function ModeSelect({ me, onStart, onBack, onAuth }) {
       {[['online', 'Случайный соперник'], ['friend', 'Играть с другом', true], ['bot', 'Играть с ботами'], ['coach', 'Играть с тренером', true]].map(([k, label, soon]) =>
         <button key={k} disabled={soon} aria-pressed={rival === k} onClick={() => setRival(k)}><Icon name={{ online: 'search', friend: 'friends', bot: 'play', coach: 'learn' }[k]} />{label}{soon && ' (скоро)'}</button>)}
     </div>
+    {rival === 'bot' && <section className="card"><h3>Уровень бота</h3><div className="seg">{LEVELS.map(([name], i) =>
+      <button key={name} aria-pressed={level === i} onClick={() => { setLevel(i); write('botLevel', i); }}>{name}</button>)}</div></section>}
     <button className="primary" onClick={start}><Icon name="play" />Начать партию</button>
   </div>;
 }

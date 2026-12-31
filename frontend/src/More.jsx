@@ -9,6 +9,7 @@ const TABS = {
   activity: ['Активность', 'history', 'Дни с партиями'],
   awards: ['Награды', 'awards', 'Скоро'], friends: ['Друзья', 'friends', 'Скоро'], settings: ['Настройки', 'settings', 'Тема интерфейса и выход'],
 };
+const TONES = { profile: '#8a2f2f', stats: '#8f4a22', progress: '#7d2a4c', themes: '#5e3170', activity: '#96602a', awards: '#8c6a1f', friends: '#2f4f78', settings: '#55505a' };
 export default function More({ me, tab, setTab, onLogout, onAuth, onOpen }) {
   const { data, error } = useStats(me);
   const needsData = ['profile', 'stats', 'progress', 'activity'].includes(tab);
@@ -27,8 +28,8 @@ export default function More({ me, tab, setTab, onLogout, onAuth, onOpen }) {
   };
   if (!TABS[tab]) return <div className="stack">
     <h1>Ещё</h1>
-    <div className="menu">{Object.entries(TABS).map(([k, [label, icon, text]]) => <button key={k} onClick={() => setTab(k)}>
-      <Icon name={icon} size={32} /><span><b>{label}</b><small>{text}</small></span></button>)}</div>
+    <div className="menu">{Object.entries(TABS).map(([k, [label, icon, text]]) => <button key={k} style={{ '--tone': TONES[k] }} onClick={() => setTab(k)}>
+      <i className="plate"><Icon name={icon} size={32} /></i><span><b>{label}</b><small>{text}</small></span></button>)}</div>
   </div>;
   return <div className="stack">
     <div className="pagehead"><button className="square" aria-label="Назад к разделам" onClick={() => setTab(null)}><Icon name="prev" /></button><h2>{TABS[tab][0]}</h2></div>

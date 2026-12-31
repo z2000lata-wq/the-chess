@@ -3,31 +3,20 @@ import { Chess } from 'chess.js';
 import Board, { replay } from './Board.jsx';
 import { read, write } from './data.js';
 import Icon from './icons.jsx';
+import { botMove, LEVELS } from './bot.js';
 import { api, refresh } from './api.js';
 
-const V = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-function botMove(chess) {
-  const score = m => {
-    chess.move(m);
-    const reply = chess.moves({ verbose: true });
-    const risk = reply.some(r => r.to === m.to) ? V[m.piece] : 0;
-    const mate = chess.isCheckmate() ? 1000 : 0;
-    chess.undo();
-    return mate + (V[m.captured] || 0) - risk + Math.random() * 0.5;
-  };
-  return chess.moves({ verbose: true }).map(m => [score(m), m]).sort((a, b) => b[0] - a[0])[0]?.[1];
-}
 const REASONS = { checkmate: 'мат', timeout: 'время вышло', resign: 'соперник или вы сдались', draw: 'ничья по правилам', agreement: 'ничья по согласию' };
 const clock = ms => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   if (s >= 3600) return `${Math.floor(s / 86400)}д ${Math.floor(s % 86400 / 3600)}ч`;
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
-function Player({ name, rating, avatar, ms, turn }) {
+function Player({ name, sub, rating, avatar, ms, turn }) {
   const low = ms == null ? '' : ms < 10000 ? 'danger' : ms < 30000 ? 'warn' : '';
   return <div className={`card player ${turn ? 'turn' : ''}`}>
     <span className="avatar">{avatar ? <img src={avatar} alt="" /> : name[0]}</span>
-    <span className="grow"><b>{name}</b><small>{rating ? `${Math.round(rating.rating)} ±${Math.round(rating.rd)}` : 'рейтинг —'}</small></span>
+    <span className="grow"><b>{name}</b><small>{sub || (rating ? `${Math.round(rating.rating)} ±${Math.round(rating.rd)}` : 'рейтинг —')}</small></span>
     <span className={`clock ${turn ? low : ''}`}>{ms == null ? '∞' : clock(ms)}</span>
   </div>;
 }
@@ -35,6 +24,7 @@ function Player({ name, rating, avatar, ms, turn }) {
 export default function Game({ me, start, onExit, onBot }) {
   const [premove, setPremove] = useState(null), [draw, setDraw] = useState(null);
   const [offer, setOffer] = useState(false), since = useRef(Date.now());
+  const level = useRef(start.level ?? read('botLevel', 2)).current;
   const want = useRef(start.id), skip = useRef(new Set());
   const bot = useRef(new Chess()), ws = useRef(), list = useRef(), known = useRef();
   const [botMoves, setBotMoves] = useState([]), [online, setOnline] = useState(null), [tc, setTc] = useState(start.tc || 'blitz');
@@ -109,7 +99,6 @@ export default function Game({ me, start, onExit, onBot }) {
   }, []);
   const cell = i => moves[i] ? <button className="ply" aria-current={ply === i + 1 ? 'step' : undefined} onClick={() => go(i + 1)}>{moves[i]}</button> : <span />;
 
-  useEffect(() => { if (over && start.kind === 'bot') write(`bots:${me?.id}`, read(`bots:${me?.id}`, 0) + 1); }, [over]);
 
   const move = (from, to) => {
     if (online) {
@@ -120,9 +109,10 @@ export default function Game({ me, start, onExit, onBot }) {
     c.move({ from, to, promotion: 'q' });
     setBotMoves(c.history());
     const length = c.history().length;
+    if (length === 1) write(`bots:${me?.id}`, read(`bots:${me?.id}`, 0) + 1); // считаем начатые партии
     setTimeout(() => {
       if (c !== bot.current || c.history().length !== length) return;
-      const m = botMove(c);
+      const m = botMove(c, level);
       if (m) c.move(m);
       setBotMoves(c.history());
     }, 450);
@@ -151,7 +141,8 @@ export default function Game({ me, start, onExit, onBot }) {
   };
   const player = c => {
     const mine = c === color;
-    return <Player name={mine ? me?.name || 'Вы' : online ? (c === 'w' ? online.whiteName : online.blackName) || 'Соперник' : 'Бот'} avatar={mine ? me?.avatar : null}
+    return <Player name={mine ? me?.name || 'Вы' : online ? (c === 'w' ? online.whiteName : online.blackName) || 'Соперник' : `Бот · ${LEVELS[level][0]}`}
+      sub={!mine && !online ? `уровень ${level + 1} из ${LEVELS.length}` : null} avatar={mine ? me?.avatar : null}
       rating={mine && ratings.find(r => r.time_control === gameTc)} ms={left(c)} turn={!over && chess.turn() === c} />;
   };
   const result = online ? online.result : chess.isCheckmate() ? (chess.turn() === 'w' ? '0-1' : '1-0') : '1/2-1/2';
