@@ -28,7 +28,7 @@ export default function More({ me, tab, setTab, onLogout, onAuth, onOpen }) {
   if (!TABS[tab]) return <div className="stack">
     <h1>Ещё</h1>
     <div className="menu">{Object.entries(TABS).map(([k, [label, icon, text]]) => <button key={k} onClick={() => setTab(k)}>
-      <Icon name={icon} size={24} /><span><b>{label}</b><small>{text}</small></span></button>)}</div>
+      <Icon name={icon} size={32} /><span><b>{label}</b><small>{text}</small></span></button>)}</div>
   </div>;
   return <div className="stack">
     <div className="pagehead"><button className="square" aria-label="Назад к разделам" onClick={() => setTab(null)}><Icon name="prev" /></button><h2>{TABS[tab][0]}</h2></div>
