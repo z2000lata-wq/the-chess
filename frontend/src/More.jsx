@@ -3,7 +3,11 @@ import Settings, { Themes } from './settings.jsx';
 import Icon, { Title, Empty, Skeleton } from './icons.jsx';
 import { useStats } from './data.js';
 
-const TABS = { profile: ['Профиль', 'more'], stats: ['Статистика партий', 'stats'], progress: ['Статистика прогресса', 'trend'], themes: ['Темы', 'themes'], awards: ['Награды', 'awards'], friends: ['Друзья', 'friends'], settings: ['Настройки', 'settings'] };
+const TABS = {
+  profile: ['Профиль', 'more', 'Имя, аватар и рейтинги'], stats: ['Статистика партий', 'stats', 'Победы, поражения и история'],
+  progress: ['Статистика прогресса', 'trend', 'График роста рейтинга'], themes: ['Темы', 'themes', 'Доски и фигуры'],
+  awards: ['Награды', 'awards', 'Скоро'], friends: ['Друзья', 'friends', 'Скоро'], settings: ['Настройки', 'settings', 'Тема интерфейса и выход'],
+};
 export default function More({ me, tab, setTab, onLogout, onAuth, onOpen }) {
   const { data, error } = useStats(me);
   const needsData = ['profile', 'stats', 'progress'].includes(tab);
@@ -17,9 +21,13 @@ export default function More({ me, tab, setTab, onLogout, onAuth, onOpen }) {
     if (tab === 'settings') return <Settings onLogout={me && onLogout} />;
     return <div className="card"><Title icon={TABS[tab][1]}>{TABS[tab][0]}</Title><Empty icon={TABS[tab][1]} text="Раздел в разработке" /></div>;
   };
-  return <div className="stack">
+  if (!TABS[tab]) return <div className="stack">
     <h1>Ещё</h1>
-    <div className="tabsbar">{Object.entries(TABS).map(([k, [label, icon]]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}><Icon name={icon} />{label}</button>)}</div>
+    <div className="menu">{Object.entries(TABS).map(([k, [label, icon, text]]) => <button key={k} onClick={() => setTab(k)}>
+      <Icon name={icon} size={24} /><span><b>{label}</b><small>{text}</small></span></button>)}</div>
+  </div>;
+  return <div className="stack">
+    <div className="pagehead"><button className="square" aria-label="Назад к разделам" onClick={() => setTab(null)}><Icon name="prev" /></button><h2>{TABS[tab][0]}</h2></div>
     <div className="screen" key={tab}>{body()}</div>
   </div>;
 }

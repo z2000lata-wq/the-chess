@@ -34,28 +34,28 @@ function Auth({ reg: initial, onDone, onBack }) {
 }
 const PAGES = { home: 'Главная', review: 'Разбор', learn: 'Обучение', more: 'Ещё' };
 function App() {
-  const [me, setMe] = useState(null), [page, setPage] = useState('home'), [tab, setTab] = useState('profile');
+  const [me, setMe] = useState(null), [page, setPage] = useState('home'), [tab, setTab] = useState(null);
   const [auth, setAuth] = useState(null), [picking, setPicking] = useState(false), [session, setSession] = useState(null);
   const [days, setDays] = useState(0), [slim, setSlim] = useState(() => read('slim', false));
   const load = async () => { const u = await api('/me'); setMe(u); setDays(streak(u.id)); setAuth(null); };
   useEffect(() => { refresh().then(t => t ? load() : setMe(false)).catch(() => setMe(false)); }, []);
   if (me === null) return <main><p className="card">Загрузка… сервер может просыпаться около минуты</p></main>;
-  const go = p => { setPage(p); setPicking(false); setAuth(null); };
+  const go = (p, t = null) => { setTab(t); setPage(p); setPicking(false); setAuth(null); };
   const open = s => { setSession({ ...s, key: Date.now() }); setPicking(false); setPage('home'); };
   const out = () => logout().then(() => { setMe(false); setSession(null); setDays(0); go('home'); });
   const home = page === 'home' && !auth;
   return <div className={`app ${slim ? 'slim' : ''}`}>
     <aside className="sidebar">
-      <Logo />
-      <button className="collapse" aria-label={slim ? 'Развернуть панель' : 'Свернуть панель'} aria-expanded={!slim} onClick={() => { write('slim', !slim); setSlim(!slim); }}><Icon name={slim ? 'next' : 'prev'} /></button>
-      <nav aria-label="Разделы">{Object.entries(PAGES).map(([k, v]) => <button key={k} title={v} aria-current={page === k ? 'page' : undefined} onClick={() => go(k)}><Icon name={k} /><span>{v}</span></button>)}</nav>
+      <div className="side-head"><Logo />
+        <button className="square collapse" title={slim ? 'Развернуть панель' : 'Свернуть панель'} aria-label={slim ? 'Развернуть панель' : 'Свернуть панель'} aria-expanded={!slim} onClick={() => { write('slim', !slim); setSlim(!slim); }}><Icon name="sidebar" /></button></div>
+      <nav aria-label="Разделы">{Object.entries(PAGES).map(([k, v]) => <button key={k} title={v} aria-current={page === k ? 'page' : undefined} onClick={() => go(k)}><Icon name={k === 'more' ? 'menu' : k} /><span>{v}</span></button>)}</nav>
       {!me && <div className="guest"><button className="primary" onClick={() => setAuth('reg')}><Icon name="plus" /><span>Зарегистрироваться</span></button>
         <button onClick={() => setAuth('login')}><Icon name="out" /><span>Войти</span></button></div>}
     </aside>
     <header className="topbar">
-      <button aria-label={`Профиль. Серия дней: ${days}`} onClick={() => { setTab('profile'); go('more'); }}><Icon name="more" /><span key={days} className="flame"><Icon name="flame" />{days}</span></button>
+      <button aria-label={`Профиль. Серия дней: ${days}`} onClick={() => { go('more', 'profile'); }}><Icon name="more" /><span key={days} className="flame"><Icon name="flame" />{days}</span></button>
       <Logo />
-      <button aria-label="Друзья" onClick={() => { setTab('friends'); go('more'); }}><Icon name="friends" /></button>
+      <button aria-label="Друзья" onClick={() => { go('more', 'friends'); }}><Icon name="friends" /></button>
     </header>
     <main>
       {auth && <Auth key={auth} reg={auth === 'reg'} onDone={load} onBack={() => setAuth(null)} />}

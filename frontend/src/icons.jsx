@@ -1,4 +1,5 @@
 const d = {
+  menu: 'M4 6h16M4 12h16M4 18h16', sidebar: 'M4 5h16v14H4zM9 5v14', close: 'M6 6l12 12M18 6L6 18', help: 'M9 9a3 3 0 115 2c-1 1-2 1.5-2 3M12 18h.01',
   stats: 'M4 20V11M10 20V4M16 20v-6M21 20H3', trend: 'M3 17l6-6 4 4 8-8M15 7h6v6', history: 'M4 12a8 8 0 108-8 8 8 0 00-7 4M5 3v5h5M12 8v5l3 2',
   awards: 'M12 14a6 6 0 100-12 6 6 0 000 12zM9 13l-2 9 5-3 5 3-2-9', settings: 'M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4',
   themes: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2',
@@ -14,7 +15,7 @@ export default function Icon({ name, size = 20 }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d[name]} /></svg>;
 }
 export function Logo() {
-  return <span className="logo"><svg viewBox="0 0 45 45" width="32" height="32" aria-hidden="true"><path fill="currentColor" d="M13 37c0-10 8-12 9-16l-9 4-3-6 11-10V5l5 4c10 3 12 16 7 28z" /></svg><span>the-chess</span></span>;
+  return <span className="logo"><svg viewBox="0 0 45 45" width="32" height="32" aria-hidden="true"><path fill="currentColor" d="M13 37c0-10 8-12 9-16l-9 4-3-6 11-10V5l5 4c10 3 12 16 7 28z" /></svg><span>the-Chess</span></span>;
 }
 export const Title = ({ icon, children }) => <h3 className="title"><Icon name={icon} />{children}</h3>;
 export const Empty = ({ icon, text, children }) => <div className="empty"><Icon name={icon} size={32} /><p>{text}</p>{children}</div>;

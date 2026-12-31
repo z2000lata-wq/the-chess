@@ -4,8 +4,8 @@ import Icon from './icons.jsx';
 
 const OPTIONS = {
   theme: [['dark', 'Тёмная'], ['light', 'Светлая']],
-  board: [['wood', 'Wood'], ['slate', 'Slate'], ['blue', 'Tournament'], ['cherry', 'Cherry'], ['marble', 'Marble'], ['night', 'Graphite']],
-  pieces: [['classic', 'Classic Staunton'], ['chessnut', 'Chessnut'], ['modern', 'Modern']],
+  board: [['wood', 'Wood'], ['slate', 'Slate'], ['blue', 'Tournament'], ['cherry', 'Cherry'], ['marble', 'Marble'], ['night', 'Graphite'], ['walnut', 'Walnut'], ['ice', 'Ice']],
+  pieces: [['classic', 'Classic'], ['chessnut', 'Chessnut'], ['fantasy', 'Fantasy'], ['spatial', 'Spatial'], ['celtic', 'Celtic'], ['rhos', 'RhosGFX'], ['totoy', 'Totoy'], ['modern', 'Modern']],
 };
 const listeners = new Set();
 let prefs = {};
@@ -35,11 +35,11 @@ function Group({ id, title, preview }) {
     <button type="button" key={v} className={preview ? 'choice' : ''} aria-pressed={p[id] === v} onClick={() => set(id, v)}>{preview?.(v, p)}{label}</button>)}</div></fieldset>;
 }
 export function Themes() {
-  return <div className="dash"><div className="c6"><section className="card">
-    <Group id="board" title="Доска" preview={(v, p) => <Preview board={v} pieces={p.pieces} />} />
-  </section></div><div className="c6"><section className="card">
-    <Group id="pieces" title="Фигуры" preview={(v, p) => <Preview board={p.board} pieces={v} />} />
-  </section></div></div>;
+  return <div className="stack">
+    <section className="card"><Group id="board" title="Доска" preview={(v, p) => <Preview board={v} pieces={p.pieces} />} /></section>
+    <section className="card"><Group id="pieces" title="Фигуры" preview={(v, p) => <Preview board={p.board} pieces={v} />} /></section>
+    <small>Фигуры: C. M. L. Burnett, A. Luengas, M. Monge (MIT), RhosGFX (CC0), Kosal Sen (Totoy, CC BY 4.0).</small>
+  </div>;
 }
 export default function Settings({ onLogout }) {
   return <section className="card stack">
