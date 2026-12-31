@@ -11,7 +11,7 @@ const app = Fastify({ logger: true, trustProxy: true, bodyLimit: 16384 });
 app.setErrorHandler((err, req, reply) => {
   const code = err.statusCode ?? 500;
   if (code >= 500) req.log.error(err);
-  reply.code(code).send({ error: code >= 500 ? 'Ошибка сервера' : err.message });
+  reply.code(code).send({ error: code >= 500 ? 'Ошибка сервера' : code === 429 ? 'Слишком часто. Подождите минуту.' : err.message });
 });
 app.addHook('onResponse', async (req, reply) => {
   if ([403, 429].includes(reply.statusCode)) req.log.warn({ ip: req.ip, url: req.url, status: reply.statusCode }, 'security');

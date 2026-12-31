@@ -22,7 +22,7 @@ export function attachWs(server) {
         }
         if (msg.type === 'queue') await join(userId, msg.tc);
         else if (msg.type === 'cancel') await leave(userId);
-        else if (['join', 'move', 'resign'].includes(msg.type)) await act(userId, msg);
+        else if (['join', 'move', 'resign', 'offer_draw', 'draw_accept', 'draw_decline'].includes(msg.type)) await act(userId, msg);
       } catch (e) {
         if (!userId) return ws.close(4001);
         ws.send(JSON.stringify({ type: 'error', error: e.message.startsWith('Invalid move') ? 'Нелегальный ход' : 'Действие не выполнено' }));

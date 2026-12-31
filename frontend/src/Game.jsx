@@ -17,7 +17,7 @@ function botMove(chess) {
   };
   return chess.moves({ verbose: true }).map(m => [score(m), m]).sort((a, b) => b[0] - a[0])[0]?.[1];
 }
-const REASONS = { checkmate: 'мат', timeout: 'время вышло', resign: 'соперник или вы сдались', draw: 'ничья по правилам' };
+const REASONS = { checkmate: 'мат', timeout: 'время вышло', resign: 'соперник или вы сдались', draw: 'ничья по правилам', agreement: 'ничья по согласию' };
 const clock = ms => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   if (s >= 3600) return `${Math.floor(s / 86400)}д ${Math.floor(s % 86400 / 3600)}ч`;
@@ -33,6 +33,7 @@ function Player({ name, rating, avatar, ms, turn }) {
 }
 
 export default function Game({ me, start, onExit, onBot }) {
+  const [premove, setPremove] = useState(null), [draw, setDraw] = useState(null);
   const [offer, setOffer] = useState(false), since = useRef(Date.now());
   const want = useRef(start.id), skip = useRef(new Set());
   const bot = useRef(new Chess()), ws = useRef(), list = useRef(), known = useRef();
@@ -75,6 +76,9 @@ export default function Game({ me, start, onExit, onBot }) {
           }
         }
         if (m.type === 'offer_bot') setOffer(true);
+        if (m.type === 'draw_offer' && m.gameId === want.current) setDraw('in');
+        if (m.type === 'draw_declined' && m.gameId === want.current) { setDraw(null); setNote('Ничья отклонена'); }
+        if (m.type === 'state' && m.status !== 'active') setDraw(null);
         if (m.type === 'error') setNote(m.error);
       };
     });
@@ -108,7 +112,10 @@ export default function Game({ me, start, onExit, onBot }) {
   useEffect(() => { if (over && start.kind === 'bot') write(`bots:${me?.id}`, read(`bots:${me?.id}`, 0) + 1); }, [over]);
 
   const move = (from, to) => {
-    if (online) return send({ type: 'move', gameId: online.gameId, from, to });
+    if (online) {
+      if (draw === 'in') setDraw(null);
+      return send({ type: 'move', gameId: online.gameId, from, to });
+    }
     const c = bot.current;
     c.move({ from, to, promotion: 'q' });
     setBotMoves(c.history());
@@ -120,8 +127,17 @@ export default function Game({ me, start, onExit, onBot }) {
       setBotMoves(c.history());
     }, 450);
   };
-  const playBot = () => { send({ type: 'cancel' }); bot.current = new Chess(); setBotMoves([]); setOnline(null); setView(null); setSearching(false); setClosed(false); setNote(''); };
+  // предход: выполняем, когда наступила наша очередь и ход легален
+  useEffect(() => {
+    if (!premove) return;
+    if (over) return setPremove(null);
+    if (chess.turn() !== color) return;
+    if (chess.moves({ square: premove.from, verbose: true }).some(m => m.to === premove.to)) move(premove.from, premove.to);
+    setPremove(null);
+  }, [moves.length, over, premove]);
+  const playBot = () => { setPremove(null); setDraw(null); send({ type: 'cancel' }); bot.current = new Chess(); setBotMoves([]); setOnline(null); setView(null); setSearching(false); setClosed(false); setNote(''); };
   const find = () => {
+    setPremove(null); setDraw(null);
     skip.current.add(want.current); want.current = null;
     send({ type: 'queue', tc: gameTc || tc }); since.current = Date.now();
     setOnline(null); setView(null); setOffer(false); setSearching(true); setClosed(true); setNote('');
@@ -135,7 +151,7 @@ export default function Game({ me, start, onExit, onBot }) {
   };
   const player = c => {
     const mine = c === color;
-    return <Player name={mine ? me?.name || 'Вы' : online ? 'Соперник' : 'Бот'} avatar={mine ? me?.avatar : null}
+    return <Player name={mine ? me?.name || 'Вы' : online ? (c === 'w' ? online.whiteName : online.blackName) || 'Соперник' : 'Бот'} avatar={mine ? me?.avatar : null}
       rating={mine && ratings.find(r => r.time_control === gameTc)} ms={left(c)} turn={!over && chess.turn() === c} />;
   };
   const result = online ? online.result : chess.isCheckmate() ? (chess.turn() === 'w' ? '0-1' : '1-0') : '1/2-1/2';
@@ -160,7 +176,7 @@ export default function Game({ me, start, onExit, onBot }) {
   return <div className="game">
     <section className="stage">
       {player(color === 'w' ? 'b' : 'w')}
-      <Board moves={moves.slice(0, ply)} flip={color === 'b'} side={over || !live ? null : color} onMove={move} />
+      <Board moves={moves.slice(0, ply)} flip={color === 'b'} own={over || !live ? null : color} premove={premove} onPremove={setPremove} onMove={move} />
       {player(color)}
     </section>
     <aside className="card side">
@@ -176,7 +192,10 @@ export default function Game({ me, start, onExit, onBot }) {
       {active ? <div className="row">
         <button className="danger" onClick={() => { if (confirm) send({ type: 'resign', gameId: online.gameId }); setConfirm(!confirm); }}><Icon name="flag" />{confirm ? 'Точно сдаться?' : 'Сдаться'}</button>
         {confirm && <button onClick={() => setConfirm(false)}>Отмена</button>}
-        <button disabled title="В разработке"><Icon name="half" />Предложить ничью</button>
+        {draw === 'in' ? <div className="stack" role="alertdialog" aria-label="Предложение ничьей"><p>Соперник предлагает ничью</p><div className="row">
+          <button className="primary" onClick={() => send({ type: 'draw_accept', gameId: online.gameId })}>Принять</button>
+          <button onClick={() => { send({ type: 'draw_decline', gameId: online.gameId }); setDraw(null); }}>Отклонить</button></div></div>
+          : <button disabled={draw === 'sent'} onClick={() => { send({ type: 'offer_draw', gameId: online.gameId }); setDraw('sent'); setNote(''); }}><Icon name="half" />{draw === 'sent' ? 'Ничья предложена' : 'Предложить ничью'}</button>}
       </div> : <div className="row">
         {start.kind === 'bot' && <button onClick={playBot}><Icon name="plus" />Новая игра с ботом</button>}
         <button onClick={onExit}><Icon name="themes" />Выбрать режим</button>

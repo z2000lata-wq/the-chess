@@ -13,23 +13,43 @@ import './style.css';
 function Auth({ reg: initial, onDone, onBack }) {
   const [f, setF] = useState({ email: '', password: '', name: '' }), [reg, setReg] = useState(initial);
   const [err, setErr] = useState(''), [show, setShow] = useState(false), [busy, setBusy] = useState(false);
+  const [verify, setVerify] = useState(false), [code, setCode] = useState(''), [wait, setWait] = useState(0);
+  useEffect(() => { if (wait > 0) { const t = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(t); } }, [wait]);
   const field = (k, label, props) => <label>{label}<input value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} required {...props} /></label>;
+  const resend = async () => {
+    setErr(''); setWait(60);
+    try { await api('/auth/resend-code', 'POST', { email: f.email }); } catch (x) { setErr(x.message); }
+  };
   const submit = async e => {
     e.preventDefault(); setBusy(true); setErr('');
     const { name, ...creds } = f;
-    try { await api(reg ? '/auth/register' : '/auth/login', 'POST', reg ? f : creds); await onDone(); }
-    catch (x) { setErr(x.message); setBusy(false); }
+    try {
+      if (verify) { await api('/auth/verify-email', 'POST', { ...creds, code }); await onDone(); }
+      else if (reg) { await api('/auth/register', 'POST', f); setVerify(true); setWait(60); }
+      else { await api('/auth/login', 'POST', creds); await onDone(); }
+    } catch (x) {
+      if (x.message === 'Подтвердите email') { setVerify(true); await resend(); }
+      else setErr(x.message);
+    }
+    setBusy(false);
   };
   return <form className="card stack narrow screen" onSubmit={submit}>
     <Logo />
-    <div className="grid2">{['Вход', 'Регистрация'].map((t, i) => <button type="button" key={t} aria-pressed={reg === !!i} onClick={() => { setReg(!!i); setErr(''); }}>{t}</button>)}</div>
-    {reg && field('name', 'Имя', { minLength: 2, maxLength: 30 })}
-    {field('email', 'Email', { type: 'email', autoComplete: 'email' })}
-    {field('password', 'Пароль (от 8 символов)', { type: show ? 'text' : 'password', minLength: 8 })}
-    <button type="button" onClick={() => setShow(!show)}>{show ? 'Скрыть пароль' : 'Показать пароль'}</button>
+    {verify ? <>
+      <p>Введите код из письма на {f.email}. Проверьте и папку «Спам».</p>
+      <label>Код из 6 цифр<input value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required autoFocus /></label>
+    </> : <>
+      <div className="grid2">{['Вход', 'Регистрация'].map((t, i) => <button type="button" key={t} aria-pressed={reg === !!i} onClick={() => { setReg(!!i); setErr(''); }}>{t}</button>)}</div>
+      {reg && field('name', 'Имя', { minLength: 2, maxLength: 30 })}
+      {field('email', 'Email', { type: 'email', autoComplete: 'email' })}
+      <label>Пароль (от 8 символов)<span className="pass">
+        <input value={f.password} onChange={e => setF({ ...f, password: e.target.value })} type={show ? 'text' : 'password'} minLength={8} autoComplete={reg ? 'new-password' : 'current-password'} required />
+        <button type="button" aria-label={show ? 'Скрыть пароль' : 'Показать пароль'} aria-pressed={show} onClick={() => setShow(!show)}><Icon name={show ? 'eyeoff' : 'eye'} /></button></span></label>
+    </>}
     {err && <p className="error" role="alert">{err}</p>}
-    <button className="primary" disabled={busy}>{busy ? 'Подождите…' : reg ? 'Зарегистрироваться' : 'Войти'}</button>
-    <button type="button" onClick={onBack}>Назад</button>
+    <button className="primary" disabled={busy}>{busy ? 'Подождите…' : verify ? 'Подтвердить' : reg ? 'Зарегистрироваться' : 'Войти'}</button>
+    {verify && <button type="button" disabled={wait > 0} onClick={resend}>{wait > 0 ? `Отправить повторно через ${wait} с` : 'Отправить код повторно'}</button>}
+    <button type="button" onClick={verify ? () => { setVerify(false); setCode(''); setErr(''); } : onBack}>Назад</button>
   </form>;
 }
 const PAGES = { home: 'Главная', review: 'Разбор', learn: 'Обучение', more: 'Ещё' };

@@ -1,5 +1,6 @@
 import argon2 from 'argon2';
 import { q, tx } from '../infra.js';
+import { sendCode, hashCode } from '../mail.js';
 import { issue, consume, requireAuth, requireAdmin } from '../auth.js';
 
 const str = (min, max) => ({ type: 'string', minLength: min, maxLength: max });
@@ -8,22 +9,46 @@ const creds = { email: { ...str(3, 254), format: 'email' }, password: str(8, 128
 const limited = { max: 5, timeWindow: '1 minute', hook: 'preHandler', keyGenerator: r => `login:${r.body.email.toLowerCase()}` };
 
 export default async function api(app) {
-  app.post('/auth/register', { schema: body(['email','password','name'], { ...creds, name: str(2, 30) }) }, async (req, reply) => {
-    const { email, password, name } = req.body;
+  const email6 = { ...creds, code: { type: 'string', pattern: '^[0-9]{6}$' } };
+  app.post('/auth/register', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } }, schema: body(['email','password','name'], { ...creds, name: str(2, 30) }) }, async (req, reply) => {
+    const { password, name } = req.body, email = req.body.email.toLowerCase();
     const hash = await argon2.hash(password, { type: argon2.argon2id });
     const id = await tx(async c => {
-      const { rows } = await c.query('insert into users(email,password_hash,name) values($1,$2,$3) on conflict(email) do nothing returning id', [email.toLowerCase(), hash, name]);
-      if (rows[0]) await c.query("insert into ratings(user_id,time_control) select $1,unnest(array['bullet','blitz','rapid','classical'])", [rows[0].id]);
+      // неподтверждённый аккаунт можно зарегистрировать заново
+      const { rows } = await c.query('insert into users as u(email,password_hash,name) values($1,$2,$3) on conflict(email) do update set password_hash=excluded.password_hash, name=excluded.name where not u.email_verified returning id', [email, hash, name]);
+      if (rows[0]) await c.query("insert into ratings(user_id,time_control) select $1,unnest(array['bullet','blitz','rapid','classical']) on conflict do nothing", [rows[0].id]);
       return rows[0]?.id;
     });
     if (!id) return reply.code(409).send({ error: 'Email уже занят' });
-    return issue(reply, id);
+    const fail = await sendCode(id, email);
+    if (fail && fail.status !== 429) return reply.code(fail.status).send({ error: fail.error });
+    return { pending: true };
+  });
+  // пароль обязателен: чужая регистрация на ваш email не даст чужому паролю пройти подтверждение
+  app.post('/auth/verify-email', { config: { rateLimit: limited }, schema: body(['email','password','code'], email6) }, async (req, reply) => {
+    const { code, password } = req.body;
+    const [u] = await q('select id,password_hash from users where email=$1 and not email_verified', [req.body.email.toLowerCase()]);
+    if (!u || !await argon2.verify(u.password_hash, password)) return reply.code(400).send({ error: 'Неверные данные. Начните вход заново.' });
+    const [v] = await q('update email_verifications set attempts=attempts+1 where user_id=$1 and attempts<5 and expires_at>now() returning code_hash', [u.id]);
+    if (!v) return reply.code(400).send({ error: 'Срок кода истёк или попытки кончились. Запросите новый.' });
+    if (v.code_hash !== hashCode(u.id, code)) return reply.code(400).send({ error: 'Неверный код' });
+    await q('update users set email_verified=true where id=$1', [u.id]);
+    await q('delete from email_verifications where user_id=$1', [u.id]);
+    return issue(reply, u.id);
+  });
+  app.post('/auth/resend-code', { config: { rateLimit: limited }, schema: body(['email'], { email: creds.email }) }, async (req, reply) => {
+    const email = req.body.email.toLowerCase();
+    const [u] = await q('select id from users where email=$1 and not email_verified', [email]);
+    const fail = u && await sendCode(u.id, email);
+    if (fail) return reply.code(fail.status).send({ error: fail.error });
+    return { ok: true };
   });
   app.post('/auth/login', { config: { rateLimit: limited }, schema: body(['email','password'], creds) }, async (req, reply) => {
-    const [u] = await q('select id,password_hash from users where email=$1', [req.body.email.toLowerCase()]);
+    const [u] = await q('select id,password_hash,email_verified from users where email=$1', [req.body.email.toLowerCase()]);
     const ok = u && await argon2.verify(u.password_hash, req.body.password);
     req.log.info({ userId: u?.id, ip: req.ip, ok: !!ok }, 'login');
     if (!ok) return reply.code(401).send({ error: 'Неверный email или пароль' });
+    if (!u.email_verified) return reply.code(403).send({ error: 'Подтвердите email' });
     return issue(reply, u.id);
   });
   app.post('/auth/refresh', async (req, reply) => {

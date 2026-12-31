@@ -1,6 +1,9 @@
 create table users(id uuid primary key default gen_random_uuid(), email text not null unique check(email=lower(email)),
  password_hash text not null, name text not null, avatar text, settings jsonb not null default '{}',
- role text not null default 'user' check(role in('user','admin')), created_at timestamptz not null default now());
+ role text not null default 'user' check(role in('user','admin')), created_at timestamptz not null default now(), email_verified boolean not null default false);
+create table email_verifications(user_id uuid primary key references users on delete cascade,
+ code_hash text not null, expires_at timestamptz not null, attempts int not null default 0,
+ sent_at timestamptz not null default now(), window_start timestamptz not null default now(), sent_count int not null default 1);
 create table ratings(user_id uuid references users on delete cascade,
  time_control text check(time_control in('bullet','blitz','rapid','classical')),
  rating float8 not null default 1500, rd float8 not null default 350, volatility float8 not null default 0.06,

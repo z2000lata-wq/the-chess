@@ -131,3 +131,15 @@ fieldset .row{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.choice{
 [data-board=walnut]{--light:#e3c9a6;--dark:#7a5236;--coord-l:#5a3822;--coord-d:#f6e6cf;--frame:#4a2f1d}
 [data-board=ice]{--light:#f1f6fa;--dark:#9db6c9;--coord-l:#4c6c84;--coord-d:#fff;--frame:#6f8da3}
 @media(max-width:767px){.side-head{display:none!important}}
+
+/* доска: перетаскивание, стрелки, предход */
+.boardwrap{position:relative;width:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.boardwrap svg.arrows{position:absolute;left:4px;top:4px;width:calc(100% - 8px);height:calc(100% - 8px);pointer-events:none;z-index:8}
+.sq.mine{touch-action:none;cursor:grab}.man.drag{z-index:10;transition:none;cursor:grabbing}.sq:hover .man.drag{transform:translate(var(--x),var(--y)) scale(1.1)}.man.drag{transform:translate(var(--x),var(--y)) scale(1.1)}
+.sq.over{outline:3px solid var(--shade);outline-offset:-3px}.sq.pre{box-shadow:inset 0 0 0 100px #6424248c}
+.pass{position:relative;display:block}.pass input{padding-right:48px}.pass button{position:absolute;right:0;top:0;width:40px;height:100%;padding:0;border:0;background:none!important;box-shadow:none!important;color:var(--muted)!important}
+.dash>.eq{align-self:stretch;align-content:stretch}.eq>.card{height:100%}
+.menu{grid-template-columns:repeat(2,1fr);grid-auto-rows:1fr;min-height:calc(100dvh - 200px)}
+.menu button{flex-direction:column;justify-content:center;text-align:center;min-width:0}.menu small{overflow-wrap:anywhere}
+@media(min-width:900px){.menu{grid-template-columns:repeat(4,1fr);min-height:calc(100dvh - 120px)}}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}.days span{display:grid;place-items:center;height:40px;border-radius:8px;background:var(--soft);font-size:13px}.days .on{background:var(--accent);color:#fff}
