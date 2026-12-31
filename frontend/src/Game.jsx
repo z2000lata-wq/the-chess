@@ -32,7 +32,8 @@ function Player({ name, rating, avatar, ms, turn }) {
   </div>;
 }
 
-export default function Game({ me, start, onExit }) {
+export default function Game({ me, start, onExit, onBot }) {
+  const [offer, setOffer] = useState(false), since = useRef(Date.now());
   const want = useRef(start.id), skip = useRef(new Set());
   const bot = useRef(new Chess()), ws = useRef(), list = useRef(), known = useRef();
   const [botMoves, setBotMoves] = useState([]), [online, setOnline] = useState(null), [tc, setTc] = useState(start.tc || 'blitz');
@@ -58,12 +59,13 @@ export default function Game({ me, start, onExit }) {
           if (want.current) send({ type: 'join', gameId: want.current });
           else {
             (await api('/me/games/active')).forEach(a => skip.current.add(a.id));
-            send({ type: 'queue', tc: start.tc }); setSearching(true); setNote('Ищем соперника…');
+            send({ type: 'queue', tc: start.tc }); since.current = Date.now(); setSearching(true);
           }
         }
         if (m.type === 'state') {
           if (want.current ? m.gameId !== want.current : skip.current.has(m.gameId)) return;
-          want.current = m.gameId;
+          if (!want.current && m.status !== 'active') return;
+          want.current = m.gameId; setOffer(false);
           if (start.kind === 'review') setClosed(true);
           setOnline(m); setSearching(false); setNote('');
           if (m.status !== 'active') loadRatings();
@@ -72,7 +74,7 @@ export default function Game({ me, start, onExit }) {
             api('/me/games/active').then(a => setGameTc(a.find(g => g.id === m.gameId)?.time_control));
           }
         }
-        if (m.type === 'offer_bot') setNote('Соперник пока не найден. Можно сыграть с ботом.');
+        if (m.type === 'offer_bot') setOffer(true);
         if (m.type === 'error') setNote(m.error);
       };
     });
@@ -119,7 +121,11 @@ export default function Game({ me, start, onExit }) {
     }, 450);
   };
   const playBot = () => { send({ type: 'cancel' }); bot.current = new Chess(); setBotMoves([]); setOnline(null); setView(null); setSearching(false); setClosed(false); setNote(''); };
-  const find = () => { skip.current.add(want.current); want.current = null; send({ type: 'queue', tc }); setSearching(true); setClosed(true); setNote(''); };
+  const find = () => {
+    skip.current.add(want.current); want.current = null;
+    send({ type: 'queue', tc: gameTc || tc }); since.current = Date.now();
+    setOnline(null); setView(null); setOffer(false); setSearching(true); setClosed(true); setNote('');
+  };
   const cancel = () => { send({ type: 'cancel' }); setSearching(false); setNote(''); };
 
   const left = c => {
@@ -135,6 +141,21 @@ export default function Game({ me, start, onExit }) {
   const result = online ? online.result : chess.isCheckmate() ? (chess.turn() === 'w' ? '0-1' : '1-0') : '1/2-1/2';
   const title = result === '1/2-1/2' ? 'Ничья' : (result === '1-0') === (color === 'w') ? 'Победа!' : 'Поражение';
   const badge = chess.isCheckmate() ? 'Мат!' : over ? title : chess.inCheck() ? 'Шах!' : '';
+
+  // Пока онлайн-партии нет, доску не показываем: локальный бот запускается только по выбору игрока
+  if (start.kind !== 'bot' && !online) {
+    const queued = searching || start.kind === 'online';
+    return <div className="card stack narrow" style={{ textAlign: 'center' }} role="status">
+      <h2>{queued ? 'Ищем соперника…' : 'Загрузка партии…'}</h2>
+      {searching && <span className="clock">{clock(Date.now() - since.current)}</span>}
+      {offer && <>
+        <p>Соперник пока не найден. Сыграть с ботом?</p>
+        <div className="grid2"><button className="primary" onClick={() => { cancel(); onBot(); }}>Играть с ботом</button>
+          <button onClick={() => setOffer(false)}>Ждать дальше</button></div></>}
+      {note && <p className="note" role="alert">{note}</p>}
+      <button onClick={() => { cancel(); onExit(); }}>{queued ? 'Отменить поиск' : 'Назад'}</button>
+    </div>;
+  }
 
   return <div className="game">
     <section className="stage">
@@ -157,7 +178,6 @@ export default function Game({ me, start, onExit }) {
         {confirm && <button onClick={() => setConfirm(false)}>Отмена</button>}
         <button disabled title="В разработке"><Icon name="half" />Предложить ничью</button>
       </div> : <div className="row">
-        {searching && <button onClick={() => { cancel(); onExit(); }}>Отменить поиск</button>}
         {start.kind === 'bot' && <button onClick={playBot}><Icon name="plus" />Новая игра с ботом</button>}
         <button onClick={onExit}><Icon name="themes" />Выбрать режим</button>
       </div>}

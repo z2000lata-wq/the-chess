@@ -61,7 +61,7 @@ function App() {
       {auth && <Auth key={auth} reg={auth === 'reg'} onDone={load} onBack={() => setAuth(null)} />}
       {session && <div className="screen stack" hidden={!home || picking}>
         <div className="row"><button onClick={() => setSession(null)}><Icon name="prev" />На главную</button></div>
-        <Game key={session.key} me={me || null} start={session} onExit={() => { setSession(null); setPicking(true); }} /></div>}
+        <Game key={session.key} me={me || null} start={session} onBot={() => open({ kind: 'bot' })} onExit={() => { setSession(null); setPicking(true); }} /></div>}
       {home && !session && <div className="screen">{picking
         ? <ModeSelect me={me} onStart={open} onBack={() => setPicking(false)} onAuth={r => setAuth(r ? 'reg' : 'login')} />
         : <Home me={me} onOpen={(kind, id) => open({ kind, id })} onPlay={() => setPicking(true)} onAuth={r => setAuth(r ? 'reg' : 'login')} />}</div>}
