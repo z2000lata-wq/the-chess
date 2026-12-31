@@ -1,0 +1,3 @@
+{"name":"the-chess-api","type":"module","engines":{"node":">=20"},
+"scripts":{"dev":"node --env-file=.env --watch src/server.js","start":"node src/server.js"},
+"dependencies":{"fastify":"^5","@fastify/cookie":"^11","@fastify/helmet":"^13","@fastify/rate-limit":"^10","pg":"^8","ioredis":"^5","ws":"^8","argon2":"^0.41","jsonwebtoken":"^9","chess.js":"^1"}}

@@ -1,0 +1,172 @@
+import { useEffect, useRef, useState } from 'react';
+import { Chess } from 'chess.js';
+import Board, { replay } from './Board.jsx';
+import { read, write } from './data.js';
+import Icon from './icons.jsx';
+import { api, refresh } from './api.js';
+
+const V = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+function botMove(chess) {
+  const score = m => {
+    chess.move(m);
+    const reply = chess.moves({ verbose: true });
+    const risk = reply.some(r => r.to === m.to) ? V[m.piece] : 0;
+    const mate = chess.isCheckmate() ? 1000 : 0;
+    chess.undo();
+    return mate + (V[m.captured] || 0) - risk + Math.random() * 0.5;
+  };
+  return chess.moves({ verbose: true }).map(m => [score(m), m]).sort((a, b) => b[0] - a[0])[0]?.[1];
+}
+const REASONS = { checkmate: 'мат', timeout: 'время вышло', resign: 'соперник или вы сдались', draw: 'ничья по правилам' };
+const clock = ms => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  if (s >= 3600) return `${Math.floor(s / 86400)}д ${Math.floor(s % 86400 / 3600)}ч`;
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+};
+function Player({ name, rating, avatar, ms, turn }) {
+  const low = ms == null ? '' : ms < 10000 ? 'danger' : ms < 30000 ? 'warn' : '';
+  return <div className={`card player ${turn ? 'turn' : ''}`}>
+    <span className="avatar">{avatar ? <img src={avatar} alt="" /> : name[0]}</span>
+    <span className="grow"><b>{name}</b><small>{rating ? `${Math.round(rating.rating)} ±${Math.round(rating.rd)}` : 'рейтинг —'}</small></span>
+    <span className={`clock ${turn ? low : ''}`}>{ms == null ? '∞' : clock(ms)}</span>
+  </div>;
+}
+
+export default function Game({ me, start, onExit }) {
+  const want = useRef(start.id), skip = useRef(new Set());
+  const bot = useRef(new Chess()), ws = useRef(), list = useRef(), known = useRef();
+  const [botMoves, setBotMoves] = useState([]), [online, setOnline] = useState(null), [tc, setTc] = useState(start.tc || 'blitz');
+  const [gameTc, setGameTc] = useState(), [ratings, setRatings] = useState([]), [note, setNote] = useState('');
+  const [searching, setSearching] = useState(false), [confirm, setConfirm] = useState(false), [closed, setClosed] = useState(false);
+  const [, tick] = useState(0);
+  const [view, setView] = useState(null), total = useRef(0);
+  const send = m => ws.current?.readyState === 1 && ws.current.send(JSON.stringify(m));
+  const loadRatings = () => api('/me/stats').then(s => setRatings(s.ratings)).catch(() => {});
+
+  useEffect(() => {
+    let dead = false;
+    if (!me || start.kind === 'bot') return;
+    loadRatings();
+    refresh().then(token => {
+      if (dead) return;
+      const s = ws.current = new WebSocket(import.meta.env.VITE_WS_URL);
+      s.onopen = () => s.send(JSON.stringify({ token }));
+      s.onclose = () => !dead && setNote('Связь потеряна, обновите страницу');
+      s.onmessage = async ({ data }) => {
+        const m = JSON.parse(data);
+        if (m.type === 'ready') {
+          if (want.current) send({ type: 'join', gameId: want.current });
+          else {
+            (await api('/me/games/active')).forEach(a => skip.current.add(a.id));
+            send({ type: 'queue', tc: start.tc }); setSearching(true); setNote('Ищем соперника…');
+          }
+        }
+        if (m.type === 'state') {
+          if (want.current ? m.gameId !== want.current : skip.current.has(m.gameId)) return;
+          want.current = m.gameId;
+          if (start.kind === 'review') setClosed(true);
+          setOnline(m); setSearching(false); setNote('');
+          if (m.status !== 'active') loadRatings();
+          else if (known.current !== m.gameId) {
+            known.current = m.gameId; setClosed(false); setView(null);
+            api('/me/games/active').then(a => setGameTc(a.find(g => g.id === m.gameId)?.time_control));
+          }
+        }
+        if (m.type === 'offer_bot') setNote('Соперник пока не найден. Можно сыграть с ботом.');
+        if (m.type === 'error') setNote(m.error);
+      };
+    });
+    const timer = setInterval(() => tick(n => n + 1), 250);
+    return () => { dead = true; clearInterval(timer); ws.current?.close(); };
+  }, [me?.id]);
+
+  const moves = online ? online.moves : botMoves;
+  const chess = replay(moves);
+  const color = online && online.black === me?.id ? 'b' : 'w';
+  const active = online?.status === 'active';
+  const over = online ? !active : chess.isGameOver();
+  total.current = moves.length;
+  const live = view === null || view >= moves.length;
+  const ply = live ? moves.length : view;
+  const go = n => setView(n >= total.current ? null : Math.max(0, n));
+  useEffect(() => { if (live && list.current) list.current.scrollTop = list.current.scrollHeight; }, [moves.length, live]);
+  useEffect(() => {
+    const onKey = e => {
+      if (!list.current?.offsetParent || e.target.closest('input, select, textarea') || e.altKey || e.ctrlKey || e.metaKey) return;
+      const step = { ArrowLeft: v => v - 1, ArrowRight: v => v + 1, Home: () => 0, End: () => total.current }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      setView(v => { const n = step(v ?? total.current); return n >= total.current ? null : Math.max(0, n); });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const cell = i => moves[i] ? <button className="ply" aria-current={ply === i + 1 ? 'step' : undefined} onClick={() => go(i + 1)}>{moves[i]}</button> : <span />;
+
+  useEffect(() => { if (over && start.kind === 'bot') write(`bots:${me?.id}`, read(`bots:${me?.id}`, 0) + 1); }, [over]);
+
+  const move = (from, to) => {
+    if (online) return send({ type: 'move', gameId: online.gameId, from, to });
+    const c = bot.current;
+    c.move({ from, to, promotion: 'q' });
+    setBotMoves(c.history());
+    const length = c.history().length;
+    setTimeout(() => {
+      if (c !== bot.current || c.history().length !== length) return;
+      const m = botMove(c);
+      if (m) c.move(m);
+      setBotMoves(c.history());
+    }, 450);
+  };
+  const playBot = () => { send({ type: 'cancel' }); bot.current = new Chess(); setBotMoves([]); setOnline(null); setView(null); setSearching(false); setClosed(false); setNote(''); };
+  const find = () => { skip.current.add(want.current); want.current = null; send({ type: 'queue', tc }); setSearching(true); setClosed(true); setNote(''); };
+  const cancel = () => { send({ type: 'cancel' }); setSearching(false); setNote(''); };
+
+  const left = c => {
+    if (!online) return null;
+    const ms = c === 'w' ? online.whiteMs : online.blackMs;
+    return active && chess.turn() === c ? ms - Math.max(0, Date.now() - Date.parse(online.turnStartedAt)) : ms;
+  };
+  const player = c => {
+    const mine = c === color;
+    return <Player name={mine ? me?.name || 'Вы' : online ? 'Соперник' : 'Бот'} avatar={mine ? me?.avatar : null}
+      rating={mine && ratings.find(r => r.time_control === gameTc)} ms={left(c)} turn={!over && chess.turn() === c} />;
+  };
+  const result = online ? online.result : chess.isCheckmate() ? (chess.turn() === 'w' ? '0-1' : '1-0') : '1/2-1/2';
+  const title = result === '1/2-1/2' ? 'Ничья' : (result === '1-0') === (color === 'w') ? 'Победа!' : 'Поражение';
+  const badge = chess.isCheckmate() ? 'Мат!' : over ? title : chess.inCheck() ? 'Шах!' : '';
+
+  return <div className="game">
+    <section className="stage">
+      {player(color === 'w' ? 'b' : 'w')}
+      <Board moves={moves.slice(0, ply)} flip={color === 'b'} side={over || !live ? null : color} onMove={move} />
+      {player(color)}
+    </section>
+    <aside className="card side">
+      <div className="row" role="status"><b className="grow">{over ? `Итог ${result}` : `Ход ${chess.turn() === 'w' ? 'белых' : 'чёрных'}`}</b>{badge && <span className="badge">{badge}</span>}</div>
+      <ol className="moves" ref={list}>{!moves.length && <li className="none">Ходы появятся здесь</li>}{Array.from({ length: Math.ceil(moves.length / 2) }, (_, i) =>
+        <li key={i}><span>{i + 1}.</span>{cell(2 * i)}{cell(2 * i + 1)}</li>)}</ol>
+      <div className="history">
+        {[['first', 'В начало', 0], ['prev', 'Ход назад', ply - 1], ['next', 'Ход вперёд', ply + 1], ['last', 'В конец', moves.length]].map(([icon, label, n], i) =>
+          <button className="icon" key={label} aria-label={label} title={label} disabled={i < 2 ? ply === 0 : live} onClick={() => go(n)}><Icon name={icon} /></button>)}
+      </div>
+      {!live && <p className="viewing" role="status">Просмотр: ход {ply} из {moves.length} (полуходы) <button className="link" onClick={() => setView(null)}>Вернуться к текущей позиции</button></p>}
+      {note && <p className="note" role="alert">{note}</p>}
+      {active ? <div className="row">
+        <button className="danger" onClick={() => { if (confirm) send({ type: 'resign', gameId: online.gameId }); setConfirm(!confirm); }}><Icon name="flag" />{confirm ? 'Точно сдаться?' : 'Сдаться'}</button>
+        {confirm && <button onClick={() => setConfirm(false)}>Отмена</button>}
+        <button disabled title="В разработке"><Icon name="half" />Предложить ничью</button>
+      </div> : <div className="row">
+        {searching && <button onClick={() => { cancel(); onExit(); }}>Отменить поиск</button>}
+        {start.kind === 'bot' && <button onClick={playBot}><Icon name="plus" />Новая игра с ботом</button>}
+        <button onClick={onExit}><Icon name="themes" />Выбрать режим</button>
+      </div>}
+    </aside>
+    {over && !closed && <div className="overlay" onKeyDown={e => e.key === 'Escape' && setClosed(true)}>
+      <div className="card modal" role="dialog" aria-modal="true" aria-label="Результат партии">
+        <h2>{title}</h2><p className="muted">{result} · {online ? REASONS[online.reason] || online.reason : chess.isCheckmate() ? 'мат' : 'ничья'}</p>
+        <button className="primary" autoFocus onClick={online ? find : playBot}>{online ? 'Ещё партия' : 'Реванш'}</button>
+        <button onClick={() => setClosed(true)}>Закрыть</button>
+      </div></div>}
+  </div>;
+}
