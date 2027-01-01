@@ -10,7 +10,7 @@ import Game from './Game.jsx';
 import { read, write, streak } from './data.js';
 import './style.css';
 
-function Auth({ reg: initial, onDone, onBack }) {
+function Auth({ reg: initial, onDone, onBack, backLabel = 'Назад' }) {
   const [f, setF] = useState({ email: '', password: '', name: '' }), [reg, setReg] = useState(initial);
   const [err, setErr] = useState(''), [show, setShow] = useState(false), [busy, setBusy] = useState(false);
   const [verify, setVerify] = useState(false), [code, setCode] = useState(''), [wait, setWait] = useState(0);
@@ -49,20 +49,22 @@ function Auth({ reg: initial, onDone, onBack }) {
     {err && <p className="error" role="alert">{err}</p>}
     <button className="primary" disabled={busy}>{busy ? 'Подождите…' : verify ? 'Подтвердить' : reg ? 'Зарегистрироваться' : 'Войти'}</button>
     {verify && <button type="button" disabled={wait > 0} onClick={resend}>{wait > 0 ? `Отправить повторно через ${wait} с` : 'Отправить код повторно'}</button>}
-    <button type="button" onClick={verify ? () => { setVerify(false); setCode(''); setErr(''); } : onBack}>Назад</button>
+    <button type="button" onClick={verify ? () => { setVerify(false); setCode(''); setErr(''); } : onBack}>{backLabel}</button>
   </form>;
 }
 const PAGES = { home: 'Главная', review: 'Разбор', learn: 'Обучение', more: 'Ещё' };
 function App() {
-  const [me, setMe] = useState(null), [page, setPage] = useState('home'), [tab, setTab] = useState(null);
+  const [guest, setGuest] = useState(false), [me, setMe] = useState(null), [page, setPage] = useState('home'), [tab, setTab] = useState(null);
   const [auth, setAuth] = useState(null), [picking, setPicking] = useState(false), [session, setSession] = useState(null);
   const [days, setDays] = useState(0), [slim, setSlim] = useState(() => read('slim', false));
   const load = async () => { const u = await api('/me'); setMe(u); setDays(streak(u.id)); setAuth(null); };
   useEffect(() => { refresh().then(t => t ? load() : setMe(false)).catch(() => setMe(false)); }, []);
   if (me === null) return <main><p className="card">Загрузка… сервер может просыпаться около минуты</p></main>;
+  // без входа сразу форма регистрации, без промежуточных окон
+  if (!me && !guest) return <main><Auth reg onDone={load} onBack={() => setGuest(true)} backLabel="Играть с ботом без входа" /></main>;
   const go = (p, t = null) => { setTab(t); setPage(p); setPicking(false); setAuth(null); };
   const open = s => { setSession({ ...s, key: Date.now() }); setPicking(false); setPage('home'); };
-  const out = () => logout().then(() => { setMe(false); setSession(null); setDays(0); go('home'); });
+  const out = () => logout().then(() => { setMe(false); setGuest(false); setSession(null); setDays(0); go('home'); });
   const home = page === 'home' && !auth;
   return <div className={`app ${slim ? 'slim' : ''}`}>
     <aside className="sidebar">
