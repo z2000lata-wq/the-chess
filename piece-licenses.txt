@@ -1,0 +1,13 @@
+Фигуры "cburnett": Copyright (c) Colin M.L. Burnett. Используются по лицензии BSD 3-Clause.
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that:
+1. Redistributions of source code retain the above copyright notice, this list of conditions and the disclaimer.
+2. Redistributions in binary form reproduce them in the documentation and/or other materials provided.
+3. Neither the name of the author nor contributors may be used to endorse derived products without permission.
+THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES ARE DISCLAIMED. IN NO EVENT SHALL THE
+AUTHOR BE LIABLE FOR ANY DAMAGES ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE. 
+ Classic (cburnett) также: GPLv2+. Merida: Armando Hernandez Marroquin, GPLv2+. Bold (mpchess): Maxime Chupin, GPLv3+.
+   Minimal (kiwen-suwi): neverRare, CC BY 4.0. Soft (RhosGFX, перекрашен в ч/б): CC0. Paper (papercut): Nikolay Anzarov, CC BY 4.0.
+   Chessnut: Alexis Luengas, Apache 2.0. Companion: David L. Brown, freeware.
+   Источник файлов: https://github.com/lichess-org/lila/tree/master/public/piece
+BSD 3-Clause: https://opensource.org/license/bsd-3-clause
+GPL: https://www.gnu.org/licenses/

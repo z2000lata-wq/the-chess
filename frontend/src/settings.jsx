@@ -5,7 +5,7 @@ import Icon from './icons.jsx';
 const OPTIONS = {
   theme: [['dark', 'Тёмная'], ['light', 'Светлая']],
   board: [['wood', 'Wood'], ['slate', 'Slate'], ['blue', 'Tournament'], ['cherry', 'Cherry'], ['marble', 'Marble'], ['night', 'Graphite'], ['walnut', 'Walnut'], ['ice', 'Ice']],
-  pieces: [['classic', 'Classic'], ['merida', 'Traditional'], ['bold', 'Bold'], ['minimal', 'Minimal'], ['soft', 'Soft'], ['paper', 'Paper'], ['chessnut', 'Chessnut'], ['companion', 'Companion'], ['ivory', 'Ivory'], ['bold', 'Bold'], ['fine', 'Fine'], ['slate', 'Slate'], ['wine', 'Wine'], ['graphite', 'Graphite'], ['amber', 'Amber']],
+  pieces: [['classic', 'Classic'], ['merida', 'Traditional'], ['bold', 'Bold'], ['minimal', 'Minimal'], ['soft', 'Soft'], ['paper', 'Paper'], ['chessnut', 'Chessnut'], ['companion', 'Companion']],
 };
 const listeners = new Set();
 let prefs = {};
@@ -38,7 +38,6 @@ export function Themes() {
   return <div className="stack">
     <section className="card"><Group id="board" title="Доска" preview={(v, p) => <Preview board={v} pieces={p.pieces} />} /></section>
     <section className="card"><Group id="pieces" title="Фигуры" preview={(v, p) => <Preview board={p.board} pieces={v} />} /></section>
-    <small>Фигуры: C. M. L. Burnett, A. H. Marroquin, M. Chupin (GPL); neverRare, N. Anzarov (CC BY 4.0); RhosGFX (CC0); A. Luengas (Apache 2.0); D. L. Brown.</small>
   </div>;
 }
 export default function Settings({ onLogout }) {

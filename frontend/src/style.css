@@ -155,10 +155,10 @@ fieldset .row{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.choice{
 @media(max-width:339px){.menu{grid-template-columns:1fr}}
 
 .man.planned{opacity:.5;z-index:3}.man.planned~*{pointer-events:none}
-/* плитки «Ещё»: только бордовый и нейтральные */
-.menu button{background:linear-gradient(160deg,#64242433,var(--card) 65%);border-color:#64242480}
+/* плитки «Ещё»: плоские, бордовый и нейтральные */
+.menu button{background:var(--card);border-color:#64242480}
 .menu .plate{display:grid;place-items:center;width:64px;height:64px;border-radius:16px;background:#642424;box-shadow:0 3px 0 #401717;flex:none;transition:background .2s}
 .menu .plate svg,.menu button:hover .plate svg,.menu button:focus-visible .plate svg{color:#fff}
-.menu button:hover:enabled{background:linear-gradient(160deg,#64242459,var(--card) 80%);border-color:#642424;transform:translateY(-2px)}
+.menu button:hover:enabled{background:#64242426;border-color:#642424;transform:translateY(-2px)}
 .menu button:hover .plate{background:#401717}
 @media(max-width:767px){.menu .plate{width:54px;height:54px}}
