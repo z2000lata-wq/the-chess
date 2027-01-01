@@ -13,7 +13,12 @@ export async function issue(reply, userId) {
 }
 // одноразовый refresh: повторное использование не пройдёт
 export async function consume(token) {
-  try { const p = jwt.verify(token, R, { algorithms: ['HS256'] }); return await redis.getdel(`rt:${p.jti}`); }
+  try { const p = jwt.verify(token, R, { algorithms: ['HS256'] });
+    const id = await redis.getdel(`rt:${p.jti}`);
+    // сессии, выданные до смены пароля, недействительны
+    const [u] = id ? await q('select 1 from users where id=$1 and (password_changed_at is null or password_changed_at<=to_timestamp($2))', [id, p.iat]) : [];
+    return u ? id : null;
+  }
   catch { return null; }
 }
 export async function requireAuth(req, reply) {

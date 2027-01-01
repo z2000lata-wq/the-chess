@@ -32,3 +32,5 @@ create table strikes(id uuid primary key default gen_random_uuid(), user_id uuid
  type text not null check(type in('cheat','behavior')), weight real not null, source text, reason text,
  created_at timestamptz default now(), expires_at timestamptz, status text not null default 'pending' check(status in('pending','confirmed','rejected')));
 create table strike_totals(user_id uuid primary key references users on delete cascade, cheat_score real default 0, behavior_score real default 0, updated_at timestamptz default now());
+alter table users add column if not exists password_changed_at timestamptz;
+create table if not exists password_resets(user_id uuid primary key references users on delete cascade,
