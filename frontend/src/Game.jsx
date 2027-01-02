@@ -79,7 +79,8 @@ export default function Game({ me, start, onExit, onBot }) {
 
   const moves = online ? online.moves : botMoves;
   const chess = replay(moves);
-  const color = online && online.black === me?.id ? 'b' : 'w';
+  const botSide = useRef(start.color ?? read('botColor', 'w')).current;
+  const color = online ? (online.black === me?.id ? 'b' : 'w') : start.kind === 'bot' ? botSide : 'w';
   const active = online?.status === 'active';
   const over = online ? !active : chess.isGameOver();
   total.current = moves.length;
@@ -130,15 +131,19 @@ export default function Game({ me, start, onExit, onBot }) {
     const c = bot.current;
     c.move({ from, to, promotion: 'q' });
     setBotMoves(c.history());
-    const length = c.history().length;
-    if (length === 1) write(`bots:${me?.id}`, read(`bots:${me?.id}`, 0) + 1); // считаем начатые партии
-    setTimeout(() => {
-      if (c !== bot.current || c.history().length !== length) return;
+    if (c.history().length === (botSide === 'w' ? 1 : 2)) write(`bots:${me?.id}`, read(`bots:${me?.id}`, 0) + 1); // считаем начатые партии
+  };
+  // бот ходит, когда его очередь, в том числе первым, если игрок выбрал чёрных
+  useEffect(() => {
+    const c = bot.current;
+    if (start.kind !== 'bot' || online || c.isGameOver() || c.turn() === botSide) return;
+    const timer = setTimeout(() => {
       const m = botMove(c, level);
       if (m) c.move(m);
       setBotMoves(c.history());
-    }, 900); // пауза, чтобы успеть увидеть значок своего хода
-  };
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [botMoves, online]);
   // предход: выполняем, когда наступила наша очередь и ход легален
   useEffect(() => {
     if (!premove) return;

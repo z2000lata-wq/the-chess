@@ -104,6 +104,11 @@ export function classifyMove(fenBefore, san, fenAfter, history = [], budget = 13
   const reply = position(fenAfter), taken = VAL[' pnbrqk'.indexOf(move.captured || ' ')];
   const net = Math.max(0, ...gen(reply, true).map(m => see(reply, m))) - taken;
   const evenTrade = !!move.captured && (net <= 0 || swap >= 0); // равный или выгодный размен не наказываем
+  const onMoved = exchange(reply, to) >= 100;
+  // перевес остаётся подавляющим, а теряется лишь часть материала: это ошибка, но не зевок
+  if (!evenTrade && onMoved && played >= 600 && net > 0 && net < 500 && cpLoss >= 150) return out('mistake', `Ошибка: ${explain(fenAfter)}`);
+  // в проигранной позиции потеря фигуры, которую можно было сохранить, отмечается мягко
+  if (!evenTrade && hopeless && net >= 300 && net < 450 && cpLoss >= 200) return out('mistake', `Ошибка: ${explain(fenAfter)}`);
   // явный зевок материала виден при любом перевесе
   if (!evenTrade && net >= (hopeless ? 450 : 150) && cpLoss >= 150) return out('blunder', `Зевок: ${explain(fenAfter)}`);
   if (!hopeless && cpLoss >= 150 && allowsQueenFork(fenAfter)) return out('blunder', 'Зевок: соперник ставит вилку на ферзя');
@@ -111,7 +116,7 @@ export function classifyMove(fenBefore, san, fenAfter, history = [], budget = 13
   const after = position(fenAfter), loss = exchange(after, to) - VAL[p.b[to] ? Math.abs(p.b[to]) : 0];
   if (!evenTrade && !hopeless && loss >= 100 && cpLoss >= 60 && drop < .16) return out('mistake', 'Ошибка: ход сразу отдаёт материал');
   if (!evenTrade && !hopeless && drop >= .16) return out('blunder', `Зевок: ${explain(fenAfter)}`);
-  if (!evenTrade && !hopeless && drop >= .11) return out('mistake', `Ошибка: ${explain(fenAfter)}`);
+  if (!evenTrade && !hopeless && drop >= .11 && net >= 100) return out('mistake', `Ошибка: ${explain(fenAfter)}`);
   if (!evenTrade && !hopeless && drop >= .07) return out('inaccuracy', 'Неточность: был ход заметно лучше');
   // положительные значки оцениваются по самому ходу, а не по общему перевесу
   // вилка с ферзём под боем — сильная тактика, даже если в выигранной позиции было ещё лучше

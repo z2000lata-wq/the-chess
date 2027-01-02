@@ -180,3 +180,4 @@ fieldset .row{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.choice{
 .mark.interesting circle{fill:#7d6a9c}
 /* предход: оригинал скрыт, на цели полупрозрачная фигура */
 .man.lifted{visibility:hidden}.man.covered{opacity:.25}
+.pick .piece{width:30px;height:30px;flex:none}

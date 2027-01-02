@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Icon from './icons.jsx';
+import Piece from './pieces.jsx';
 import { LEVELS } from './bot.js';
 import { MODES, read, write } from './data.js';
 // ✱ сервер сейчас поддерживает только первый элемент; остальные требуют доработки бэкенда
@@ -10,7 +11,8 @@ const TIMES = {
 export default function ModeSelect({ me, onStart, onBack, onAuth }) {
   const [tc, setTc] = useState('blitz'), [rival, setRival] = useState(me ? 'online' : 'bot');
   const [level, setLevel] = useState(() => read('botLevel', 2));
-  const start = () => rival === 'bot' ? onStart({ kind: 'bot', level }) : me ? onStart({ kind: 'online', tc }) : onAuth(false);
+  const [color, setColor] = useState(() => read('botColor', 'w'));
+  const start = () => rival === 'bot' ? onStart({ kind: 'bot', level, color }) : me ? onStart({ kind: 'online', tc }) : onAuth(false);
   return <div className="stack modes">
     <div className="pagehead"><button className="square" aria-label="Назад" onClick={onBack}><Icon name="prev" /></button><h2>Новая партия</h2></div>
     <div className="grid2" role="group" aria-label="Режим">{Object.keys(TIMES).map(k => <button key={k} aria-pressed={tc === k} onClick={() => setTc(k)}>{MODES[k]}</button>)}</div>
@@ -23,6 +25,8 @@ export default function ModeSelect({ me, onStart, onBack, onAuth }) {
     </div>
     {rival === 'bot' && <section className="card"><h3>Уровень бота</h3><div className="seg">{LEVELS.map(([name], i) =>
       <button key={name} aria-pressed={level === i} onClick={() => { setLevel(i); write('botLevel', i); }}>{name}</button>)}</div></section>}
+    {rival === 'bot' && <section className="card"><h3>Играть за</h3><div className="grid2 pick" role="group" aria-label="Цвет фигур">
+      {[['w', 'Белые'], ['b', 'Чёрные']].map(([c, label]) => <button key={c} aria-pressed={color === c} onClick={() => { setColor(c); write('botColor', c); }}><Piece type="k" color={c} />{label}</button>)}</div></section>}
     <button className="primary" onClick={start}><Icon name="play" />Начать партию</button>
   </div>;
 }
