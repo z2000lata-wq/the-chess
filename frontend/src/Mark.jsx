@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import Icon from './icons.jsx';
 
-const SIGN = { brilliant: '!!', great: '!', best: '★', excellent: '✓', good: '+', inaccuracy: '?!', mistake: '?', blunder: '??' };
+const SIGN = { brilliant: '!!', great: '!', interesting: '!?', best: '★', excellent: '✓', good: '+', inaccuracy: '?!', mistake: '?', blunder: '??' };
 const LEGEND = [
   ['brilliant', 'Brilliant', 'Блестящий ход: выигрывающая жертва.'], ['great', 'Great', 'Отличный ход: единственный сильный в позиции.'],
-  ['best', 'Best', 'Лучший из найденных ходов.'], ['excellent', 'Excellent', 'Почти лучший ход.'], ['good', 'Good', 'Нормальный, разумный ход.'],
+  ['interesting', 'Interesting', 'Жертва с атакой, которую расчёт не может оценить точно.'], ['best', 'Best', 'Лучший из найденных ходов.'], ['excellent', 'Excellent', 'Почти лучший ход.'], ['good', 'Good', 'Нормальный, разумный ход.'],
   ['inaccuracy', 'Inaccuracy', 'Неточность: был ход заметно лучше.'], ['mistake', 'Mistake', 'Ошибка: позиция стала ощутимо хуже.'],
   ['blunder', 'Blunder', 'Зевок: потеря материала или пропущенный мат.'], ['book', 'Book', 'Известный дебютный ход.'],
 ];

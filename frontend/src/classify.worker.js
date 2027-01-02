@@ -1,16 +1,19 @@
 import { classifyMove } from './classify.js';
-// сначала быстрая оценка всех новых ходов, потом уточнение глубже
-const fast = [], deep = [];
+// один результат на ход (без «мигания»), кэш по (FEN до, ход); новые ходы идут первыми
+const cache = new Map(), queue = [];
 let running = false;
 function pump() {
-  const quick = fast.length > 0, job = quick ? fast.shift() : deep.shift();
+  const job = queue.pop();
   if (!job) { running = false; return; }
-  const result = classifyMove(job.before, job.san, job.after, job.history, quick ? 1 : 2);
-  postMessage({ key: job.key, result });
-  if (quick && result.label !== 'book') deep.push(job);
-  setTimeout(pump); // даём принять новые ходы
+  const id = `${job.before}|${job.san}`;
+  if (!cache.has(id)) {
+    try { cache.set(id, classifyMove(job.before, job.san, job.after, job.history)); }
+    catch (e) { console.error(e); cache.set(id, null); }
+  }
+  postMessage({ key: job.key, result: cache.get(id) });
+  setTimeout(pump);
 }
 onmessage = ({ data }) => {
-  fast.push(data);
+  queue.push(data);
   if (!running) { running = true; setTimeout(pump); }
 };

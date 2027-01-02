@@ -177,3 +177,4 @@ fieldset .row{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.choice{
 .mark.inaccuracy circle{fill:#d9a21b}.mark.mistake circle{fill:#e07b1f}.mark.blunder circle{fill:#ca3431}.mark.book circle{fill:#a88865}
 .sq>.mark{top:-16%;right:-16%;width:46%;height:46%;max-width:34px;max-height:34px;z-index:9}
 .legend-open{width:36px;height:36px}.legend{list-style:none;margin:0;padding:0;display:grid;gap:10px}.legend li{display:flex;gap:12px;align-items:center}.legend span{display:grid}.legend .mark{width:28px;height:28px}
+.mark.interesting circle{fill:#7d6a9c}
