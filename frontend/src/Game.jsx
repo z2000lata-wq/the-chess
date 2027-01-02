@@ -83,9 +83,8 @@ export default function Game({ me, start, onExit, onBot }) {
   const active = online?.status === 'active';
   const over = online ? !active : chess.isGameOver();
   total.current = moves.length;
-  // LIVE_MARKS = false скроет значки в идущей онлайн-партии (они работают как подсказка)
-  const LIVE_MARKS = true;
-  const showMarks = start.kind === 'bot' || (!!online && (LIVE_MARKS || !active));
+  // значки: только игра с ботом и разбор из истории; в онлайн-партиях их нет
+  const showMarks = start.kind === 'bot' || (start.kind === 'review' && !!online && !active);
   const [marks, setMarks] = useState({}), worker = useRef(), asked = useRef(new Set());
   useEffect(() => { // один воркер на всю партию
     const w = worker.current = new Worker(new URL('./classify.worker.js', import.meta.url), { type: 'module' });
@@ -197,7 +196,7 @@ export default function Game({ me, start, onExit, onBot }) {
       <div className="row" role="status"><b className="grow">{over ? `Итог ${result}` : `Ход ${chess.turn() === 'w' ? 'белых' : 'чёрных'}`}</b>{badge && <span className="badge">{badge}</span>}</div>
       <ol className="moves" ref={list}>{!moves.length && <li className="none">Ходы появятся здесь</li>}{Array.from({ length: Math.ceil(moves.length / 2) }, (_, i) =>
         <li key={i}><span>{i + 1}.</span>{cell(2 * i)}{cell(2 * i + 1)}</li>)}</ol>
-      <div className="row"><small className="grow">Значки ходов</small><Legend /></div>
+      {showMarks && <div className="row"><small className="grow">Значки ходов</small><Legend /></div>}
       <div className="history">
         {[['first', 'В начало', 0], ['prev', 'Ход назад', ply - 1], ['next', 'Ход вперёд', ply + 1], ['last', 'В конец', moves.length]].map(([icon, label, n], i) =>
           <button className="icon" key={label} aria-label={label} title={label} disabled={i < 2 ? ply === 0 : live} onClick={() => go(n)}><Icon name={icon} /></button>)}

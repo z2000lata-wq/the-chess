@@ -1,9 +1,7 @@
 import { Chess } from 'chess.js';
-import { position, gen, make, unmake, inCheck, createSearch, sqOf, see, MATE, TIME } from './engine.js';
+import { position, gen, make, unmake, inCheck, createSearch, sqOf, see, exchange, VAL, MATE, TIME } from './engine.js';
+import { BOOK, key } from './openings.js';
 // Эвристика без Stockfish: analyze() можно заменить движком, пороги cp_loss останутся.
-const BOOK = ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6', 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Bc5', 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5', 'e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6', 'e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4',
-  'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6', 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5', 'e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6', 'e4 c5 Nc3 Nc6 g3 g6', 'e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7', 'e4 e6 d4 d5 e5 c5 c3 Nc6', 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5', 'e4 d5 exd5 Qxd5 Nc3 Qa5', 'e4 d6 d4 Nf6 Nc3 g6',
-  'd4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O', 'd4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4', 'd4 d5 c4 dxc4 Nf3 Nf6 e3 e6', 'd4 d5 Bf4 Nf6 e3 c5 c3 Nc6', 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O', 'd4 Nf6 c4 e6 Nc3 Bb4 e3 O-O', 'd4 Nf6 c4 e6 Nf3 b6 g3 Bb7', 'c4 e5 Nc3 Nf6 Nf3 Nc6', 'Nf3 d5 g3 Nf6 Bg2 e6 O-O Be7'];
 const NAME = ['', 'пешка', 'конь', 'слон', 'ладья', 'ферзь'];
 const MATED = -MATE + 100;
 
@@ -46,9 +44,42 @@ function explain(after) {
   const threat = gen(p, true).map(m => ({ m, gain: see(p, m) })).sort((a, b) => b.gain - a.gain)[0];
   return threat?.gain >= 200 ? `под боем ${NAME[threat.m.cap]}` : 'соперник получает сильный ответ';
 }
+// фигура на sq бьёт две ценные цели: короля, более дорогую или незащищённую фигуру
+function forks(p, sq) {
+  const mover = Math.abs(p.b[sq]);
+  p.side = -p.side;
+  const targets = gen(p, true).filter(m => m.f === sq);
+  const hit = new Map(targets.filter(m => {
+    if (m.cap === 6 || VAL[m.cap] > VAL[mover]) return true;
+    return m.cap > 1 && see(p, m) >= VAL[m.cap];
+  }).map(m => [m.t, m.cap]));
+  p.side = -p.side;
+  return hit.size >= 2 ? [...hit.values()] : null;
+}
+// будь сейчас снова наш ход, был бы мат в один
+function threatensMate(fen) {
+  const parts = fen.split(' ');
+  parts[1] = parts[1] === 'w' ? 'b' : 'w';
+  parts[3] = '-';
+  try { return new Chess(parts.join(' ')).moves().some(m => m.endsWith('#')); } catch { return false; }
+}
+// может ли соперник ответом поставить вилку на ферзя так, что его фигуру не взять даром
+function allowsQueenFork(fen) {
+  const p = position(fen);
+  return gen(p).some(m => {
+    if (!make(p, m)) return false;
+    p.side = -p.side;
+    const queen = gen(p, true).some(x => x.f === m.t && x.cap === 5);
+    p.side = -p.side;
+    const safe = queen && exchange(p, m.t) <= 100;
+    const hit = safe && forks(p, m.t);
+    unmake(p);
+    return !!hit;
+  });
+}
 export function classifyMove(fenBefore, san, fenAfter, history = [], budget = 130) {
-  const line = [...history, san].join(' ').replace(/[+#]/g, '');
-  if (BOOK.some(b => `${b} `.startsWith(`${line} `))) return { label: 'book', reason: 'Книга: известный дебютный ход' };
+  // в книге только проверенные линии, поэтому тактическая оценка не нужна
+  if (BOOK.has(key(fenAfter))) return { label: 'book', reason: 'Книга: известная дебютная позиция' };
   if (new Chess(fenAfter).isCheckmate()) return { label: 'best', reason: 'Лучший ход: мат' };
   const move = new Chess(fenBefore).move(san), from = sqOf(move.from), to = sqOf(move.to);
   if (new Chess(fenBefore).moves().length === 1) return { label: 'good', reason: 'Единственный возможный ход' };
@@ -62,19 +93,51 @@ export function classifyMove(fenBefore, san, fenAfter, history = [], budget = 13
   const p = position(fenBefore), swap = see(p, gen(p).find(m => m.f === from && m.t === to));
   const recapture = move.captured && history.at(-1)?.includes(`x${move.to}`);
   // жертва по SEE: отдаём материал, и при этом остаёмся с выигрышем
-  if (swap <= -200 && cpLoss <= 50 && before < .95) {
+  if (swap <= -200 && cpLoss <= 50) {
     if (played >= 300 || played > -MATED) return out('brilliant', 'Блестящий ход: жертва ведёт к выигрышу');
     if (check && played >= -100) return out('great', 'Жертва с атакой на короля');
   }
   if (played >= 600 && new Chess(fenBefore).moves().some(m => m.endsWith('#'))) return out('good', 'Был мат в один ход');
   // позиция уже проиграна: отрицательные значки были бы шумом
-  if (before <= .09) return out('good', 'Позиция проиграна, ход не меняет оценку');
-  if (drop >= .16) return out('blunder', `Зевок: ${explain(fenAfter)}`);
-  if (drop >= .11) return out('mistake', `Ошибка: ${explain(fenAfter)}`);
-  if (drop >= .07) return out('inaccuracy', 'Неточность: был ход заметно лучше');
-  if (cpLoss <= 10) {
-    const only = before - win(second) >= .2 && before < .9 && !recapture && !(move.captured && swap >= 0);
-    return only ? out('great', 'Отличный ход: единственный сильный') : out('best', 'Лучший из найденных ходов');
+  const hopeless = before <= .09; // гасим только отрицательные значки
+  // что соперник может выиграть сразу после хода (по SEE, на любом поле)
+  const reply = position(fenAfter), taken = VAL[' pnbrqk'.indexOf(move.captured || ' ')];
+  const net = Math.max(0, ...gen(reply, true).map(m => see(reply, m))) - taken;
+  const evenTrade = !!move.captured && (net <= 0 || swap >= 0); // равный или выгодный размен не наказываем
+  // явный зевок материала виден при любом перевесе
+  if (!evenTrade && net >= (hopeless ? 450 : 150) && cpLoss >= 150) return out('blunder', `Зевок: ${explain(fenAfter)}`);
+  if (!hopeless && cpLoss >= 150 && allowsQueenFork(fenAfter)) return out('blunder', 'Зевок: соперник ставит вилку на ферзя');
+  // ход сразу отдаёт материал на поле, куда пошли (по SEE), и поиск это подтверждает
+  const after = position(fenAfter), loss = exchange(after, to) - VAL[p.b[to] ? Math.abs(p.b[to]) : 0];
+  if (!evenTrade && !hopeless && loss >= 100 && cpLoss >= 60 && drop < .16) return out('mistake', 'Ошибка: ход сразу отдаёт материал');
+  if (!evenTrade && !hopeless && drop >= .16) return out('blunder', `Зевок: ${explain(fenAfter)}`);
+  if (!evenTrade && !hopeless && drop >= .11) return out('mistake', `Ошибка: ${explain(fenAfter)}`);
+  if (!evenTrade && !hopeless && drop >= .07) return out('inaccuracy', 'Неточность: был ход заметно лучше');
+  // положительные значки оцениваются по самому ходу, а не по общему перевесу
+  // вилка с ферзём под боем — сильная тактика, даже если в выигранной позиции было ещё лучше
+  if (cpLoss <= 350 && played >= 300 && forks(after, to)?.includes(5)) return out('great', cpLoss > 30 ? 'Вилка на ферзя (был ход ещё сильнее)' : 'Вилка на ферзя');
+  if (best > -MATED && played < -MATED) return out('good', 'Был форсированный мат');
+  if (san.includes('=Q') && played >= 500 && cpLoss <= 250) return out('best', 'Превращение в ферзя');
+  if (cpLoss <= 100 && swap >= 450 && !recapture) return out('best', 'Тактика: забирает ладью или ферзя');
+  if (cpLoss <= 30) {
+    // что соперник взял предыдущим ходом на этом же поле (для обратных взятий)
+    const prev = new Chess();
+    if (recapture) history.forEach(m => prev.move(m));
+    const owed = recapture ? VAL[' pnbrqk'.indexOf(prev.history({ verbose: true }).at(-1).captured || ' ')] : 0;
+    if (cpLoss <= 10 && swap - owed >= 200) return out('best', 'Тактика: выигрывает материал');
+    if (cpLoss <= 10 && check && swap >= 100) return out('best', 'Шах с выигрышем материала');
+    if (move.piece === 'p' && /[27]/.test(move.to[1]) && swap >= 0) return out('best', 'Пешка у порога превращения');
+    const gap = best - second, quiet = !move.captured;
+    if (san.includes('=')) return out('best', 'Превращение пешки');
+    if (check && played > -MATED) return out('best', 'Шах, ведущий к мату');
+    if (forks(after, to)) return out('great', 'Двойной удар: под боем сразу две цели');
+    if (swap >= 300 && !recapture) return out('best', 'Тактика: выигрывает фигуру или ладью');
+    if (!check && threatensMate(fenAfter)) return out('great', 'Создаёт угрозу мата');
+    if (!hopeless && cpLoss <= 10 && !recapture && !(move.captured && swap >= 0 && swap < 300)) {
+      if (quiet && gap >= 150) return out('great', 'Отличный ход: единственный сильный');
+      if (check && gap >= 40) return out('best', 'Ключевой шах');
+      if (gap >= 100) return out('best', 'Явно лучший ход в позиции');
+    }
   }
-  return drop < .025 ? out('excellent', 'Очень хороший ход') : out('good', 'Хороший ход');
+  return cpLoss <= 25 ? out('excellent', 'Очень хороший ход') : out('good', 'Хороший ход');
 }

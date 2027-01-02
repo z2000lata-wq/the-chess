@@ -95,7 +95,7 @@ export default function Board({ moves, flip, own, premove, onPremove, onMove, ma
         aria-label={`${c.sq}${c.p ? `, ${c.p.color === 'w' ? 'белые' : 'чёрные'}: ${names[c.p.type]}` : ''}${hint ? ', возможный ход' : ''}`}>
         {i % 8 === 0 && <small className="rank">{c.sq[1]}</small>}{i >= 56 && <small className="file">{c.sq[0]}</small>}
         {ghost?.sq === c.sq && <span key={`g${moves.length}`} className="ghost"><Piece type={ghost.type} color={ghost.color} /></span>}
-        {c.p && <span key={from ? moves.length : 'still'} className={`man${from ? ' slide' : ''}${dragged ? ' drag' : ''}`}
+        {c.p && <span key={from ? moves.length : 'still'} className={`man${from ? ' slide' : ''}${dragged ? ' drag' : ''}${premove?.from === c.sq && c.p.color === own ? ' lifted' : ''}${premove?.to === c.sq ? ' covered' : ''}`}
           style={dragged ? { '--x': `${drag.x}px`, '--y': `${drag.y}px` } : from && { '--dx': `${(at(from) % 8 - i % 8) * 100}%`, '--dy': `${(Math.floor(at(from) / 8) - Math.floor(i / 8)) * 100}%` }}>
           <Piece {...c.p} /></span>}
         {premove?.to === c.sq && piece(premove.from) && <span className="man planned"><Piece {...piece(premove.from)} /></span>}
