@@ -9,10 +9,12 @@ export function replay(moves) {
   moves.forEach(m => chess.move(m));
   return chess;
 }
-export default function Board({ moves, flip, own, premove, onPremove, onMove, mark }) {
+export default function Board({ moves, flip, own, premove, onPremove, onMove, marks = [] }) {
   const [sel, setSel] = useState(null), [drag, setDrag] = useState(null), [arrows, setArrows] = useState([]);
   const root = useRef(), right = useRef(null), dropped = useRef(null);
-  const chess = replay(moves), last = chess.history({ verbose: true }).at(-1);
+  const chess = replay(moves), played = chess.history({ verbose: true }), last = played.at(-1), prev = played.at(-2);
+  // значки двух последних ходов: свой не пропадает после ответа соперника
+  const markOn = sq => last?.to === sq ? marks[1] : prev?.to === sq && last.from !== sq ? marks[0] : null;
   const mine = chess.turn() === own;
   const hints = sel && mine ? chess.moves({ square: sel, verbose: true }) : [];
   useEffect(() => setArrows([]), [moves.length]);
@@ -72,11 +74,12 @@ export default function Board({ moves, flip, own, premove, onPremove, onMove, ma
   const slides = {};
   let ghost;
   if (last) {
+    const byDrag = dropped.current === last.from + last.to;
     if (dropped.current !== last.from + last.to) slides[last.to] = last.from;
     const rank = last.from[1];
     if (last.flags.includes('k')) slides['f' + rank] = 'h' + rank;
     if (last.flags.includes('q')) slides['d' + rank] = 'a' + rank;
-    if (last.captured) ghost = { sq: last.flags.includes('e') ? last.to[0] + rank : last.to, type: last.captured, color: last.color === 'w' ? 'b' : 'w' };
+    if (last.captured && !byDrag) ghost = { sq: last.flags.includes('e') ? last.to[0] + rank : last.to, type: last.captured, color: last.color === 'w' ? 'b' : 'w' };
   }
   const line = ([from, to]) => {
     const i = at(from), j = at(to);
@@ -96,7 +99,7 @@ export default function Board({ moves, flip, own, premove, onPremove, onMove, ma
           style={dragged ? { '--x': `${drag.x}px`, '--y': `${drag.y}px` } : from && { '--dx': `${(at(from) % 8 - i % 8) * 100}%`, '--dy': `${(Math.floor(at(from) / 8) - Math.floor(i / 8)) * 100}%` }}>
           <Piece {...c.p} /></span>}
         {premove?.to === c.sq && piece(premove.from) && <span className="man planned"><Piece {...piece(premove.from)} /></span>}
-        {last?.to === c.sq && <Mark mark={mark} />}
+        <Mark mark={markOn(c.sq)} />
       </button>;
     })}</div>
     <svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">

@@ -168,3 +168,12 @@ fieldset .row{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.choice{
 .mark.brilliant circle{fill:#8a6400}.mark.great circle{fill:#a87f1f}.mark.best circle{fill:#642424}.mark.book circle{fill:#7a6458}
 .mark.inaccuracy circle{fill:#9a6030}.mark.mistake circle{fill:#b24a26}.mark.blunder circle{fill:#d32f2f}
 .ply{gap:6px}.ply .mark{pointer-events:auto}.sq>.mark{position:absolute;top:-5px;right:-5px;z-index:9;width:38%;height:38%;max-width:22px;max-height:22px;pointer-events:none}
+
+/* взятая фигура: по умолчанию невидима, даже если анимации отключены в системе */
+.ghost{opacity:0;animation:gone .16s ease-out}@keyframes gone{from{opacity:1}to{opacity:0}}
+/* значки ходов: крупные, узнаваемые цвета */
+.mark{width:22px;height:22px;filter:drop-shadow(0 1px 2px #0008)}.mark circle{stroke:#fff;stroke-width:1.5}.mark text{font-size:11px;font-weight:800}
+.mark.brilliant circle{fill:#1baca6}.mark.great circle{fill:#4a7fb0}.mark.best circle{fill:#5f9c2f}.mark.excellent circle{fill:#81b64c}.mark.good circle{fill:#7f9472}
+.mark.inaccuracy circle{fill:#d9a21b}.mark.mistake circle{fill:#e07b1f}.mark.blunder circle{fill:#ca3431}.mark.book circle{fill:#a88865}
+.sq>.mark{top:-16%;right:-16%;width:46%;height:46%;max-width:34px;max-height:34px;z-index:9}
+.legend-open{width:36px;height:36px}.legend{list-style:none;margin:0;padding:0;display:grid;gap:10px}.legend li{display:flex;gap:12px;align-items:center}.legend span{display:grid}.legend .mark{width:28px;height:28px}

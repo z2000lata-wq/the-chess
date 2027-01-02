@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import Board, { replay } from './Board.jsx';
 import { read, write } from './data.js';
 import Icon from './icons.jsx';
-import Mark from './Mark.jsx';
+import Mark, { Legend } from './Mark.jsx';
 import { botMove, LEVELS } from './bot.js';
 import { api, refresh } from './api.js';
 
@@ -83,17 +83,28 @@ export default function Game({ me, start, onExit, onBot }) {
   const active = online?.status === 'active';
   const over = online ? !active : chess.isGameOver();
   total.current = moves.length;
-  // в идущей онлайн-партии значки выключены: это была бы подсказка во время игры
-  const rated = online ? !active : start.kind === 'bot';
-  const [marks, setMarks] = useState({});
-  useEffect(() => {
-    if (!rated || !moves.length) return;
-    const worker = new Worker(new URL('./classify.worker.js', import.meta.url), { type: 'module' });
-    worker.onmessage = ({ data }) => setMarks(m => ({ ...m, [data.key]: data.result }));
-    worker.postMessage({ moves, done: Object.keys(marks) });
-    return () => worker.terminate();
-  }, [rated, moves.join(' ')]);
-  const markAt = i => rated ? marks[moves.slice(0, i + 1).join(' ')] : null;
+  // LIVE_MARKS = false скроет значки в идущей онлайн-партии (они работают как подсказка)
+  const LIVE_MARKS = true;
+  const showMarks = start.kind === 'bot' || (!!online && (LIVE_MARKS || !active));
+  const [marks, setMarks] = useState({}), worker = useRef(), asked = useRef(new Set());
+  useEffect(() => { // один воркер на всю партию
+    const w = worker.current = new Worker(new URL('./classify.worker.js', import.meta.url), { type: 'module' });
+    w.onmessage = ({ data }) => setMarks(m => ({ ...m, [data.key]: data.result }));
+    return () => { w.terminate(); asked.current.clear(); };
+  }, []);
+  useEffect(() => { // отправляем только новые ходы
+    if (!showMarks) return;
+    const c = new Chess();
+    moves.forEach((san, i) => {
+      const before = c.fen();
+      c.move(san);
+      const key = moves.slice(0, i + 1).join(' ');
+      if (asked.current.has(key)) return;
+      asked.current.add(key);
+      worker.current.postMessage({ key, before, san, after: c.fen(), history: moves.slice(0, i) });
+    });
+  }, [showMarks, moves.join(' ')]);
+  const markAt = i => showMarks && i >= 0 ? marks[moves.slice(0, i + 1).join(' ')] : null;
   const live = view === null || view >= moves.length;
   const ply = live ? moves.length : view;
   const go = n => setView(n >= total.current ? null : Math.max(0, n));
@@ -127,7 +138,7 @@ export default function Game({ me, start, onExit, onBot }) {
       const m = botMove(c, level);
       if (m) c.move(m);
       setBotMoves(c.history());
-    }, 450);
+    }, 900); // пауза, чтобы успеть увидеть значок своего хода
   };
   // предход: выполняем, когда наступила наша очередь и ход легален
   useEffect(() => {
@@ -179,13 +190,14 @@ export default function Game({ me, start, onExit, onBot }) {
   return <div className="game">
     <section className="stage">
       {player(color === 'w' ? 'b' : 'w')}
-      <Board moves={moves.slice(0, ply)} flip={color === 'b'} own={over || !live ? null : color} premove={premove} onPremove={setPremove} onMove={move} mark={ply ? markAt(ply - 1) : null} />
+      <Board moves={moves.slice(0, ply)} flip={color === 'b'} own={over || !live ? null : color} premove={premove} onPremove={setPremove} onMove={move} marks={[markAt(ply - 2), markAt(ply - 1)]} />
       {player(color)}
     </section>
     <aside className="card side">
       <div className="row" role="status"><b className="grow">{over ? `Итог ${result}` : `Ход ${chess.turn() === 'w' ? 'белых' : 'чёрных'}`}</b>{badge && <span className="badge">{badge}</span>}</div>
       <ol className="moves" ref={list}>{!moves.length && <li className="none">Ходы появятся здесь</li>}{Array.from({ length: Math.ceil(moves.length / 2) }, (_, i) =>
         <li key={i}><span>{i + 1}.</span>{cell(2 * i)}{cell(2 * i + 1)}</li>)}</ol>
+      <div className="row"><small className="grow">Значки ходов</small><Legend /></div>
       <div className="history">
         {[['first', 'В начало', 0], ['prev', 'Ход назад', ply - 1], ['next', 'Ход вперёд', ply + 1], ['last', 'В конец', moves.length]].map(([icon, label, n], i) =>
           <button className="icon" key={label} aria-label={label} title={label} disabled={i < 2 ? ply === 0 : live} onClick={() => go(n)}><Icon name={icon} /></button>)}

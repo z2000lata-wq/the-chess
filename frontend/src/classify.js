@@ -44,10 +44,10 @@ function search(c, depth, a, b, end, q = 4) {
   }
   return a;
 }
-function analyze(fen, san, budget) {
+function analyze(fen, san, budget, maxDepth) {
   let result;
-  for (const depth of [1, 2]) {
-    const c = new Chess(fen), end = depth === 1 ? Infinity : Date.now() + budget;
+  for (const depth of maxDepth === 1 ? [0] : [1, 2]) { // 0: быстрая оценка (только взятия)
+    const c = new Chess(fen), end = depth < 2 ? Infinity : Date.now() + budget;
     const value = (m, floor) => { c.move(m); const v = -search(c, depth, -Infinity, -floor, end); c.undo(); return v; };
     try {
       const played = value(san, -Infinity);
@@ -79,12 +79,12 @@ function explain(after) {
   }
   return 'позиция ухудшается';
 }
-export function classifyMove(fenBefore, san, fenAfter, history = []) {
+export function classifyMove(fenBefore, san, fenAfter, history = [], maxDepth = 2) {
   const line = [...history, san].join(' ').replace(/[+#]/g, '');
   if (BOOK.some(b => `${b} `.startsWith(`${line} `))) return { label: 'book', reason: 'Книга: известный дебютный ход' };
   const after = new Chess(fenAfter);
   if (after.isCheckmate()) return { label: 'best', reason: 'Лучший ход: мат' };
-  const { played, best, second } = analyze(fenBefore, san, 1500);
+  const { played, best, second } = analyze(fenBefore, san, 1500, maxDepth);
   const drop = win(best) - win(played), cpLoss = Math.max(0, best - played);
   const bad = (label, title) => ({ label, cpLoss, reason: `${title}: ${explain(fenAfter)}` });
   if (drop >= .18) return bad('blunder', 'Зевок');
