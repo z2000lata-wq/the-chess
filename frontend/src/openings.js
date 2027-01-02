@@ -1,5 +1,16 @@
 import { Chess } from 'chess.js';
 const LINES = `
+Nf3 g6 Nc3 Bg7 e4 d6 d4 Nf6
+Nf3 g6 Nc3 Bg7 d4 d6 e4 Nf6
+Nf3 g6 g3 Bg7 Bg2 d6 O-O Nf6 d3 O-O
+Nf3 g6 e4 Bg7 d4 d6 Nc3 Nf6
+Nf3 g6 d4 Bg7 c4 d6 Nc3 Nf6
+Nf3 g6 c4 Bg7 Nc3 d6
+Nf3 d5 g3 c6 Bg2 Bg4 O-O Nd7
+Nf3 d5 Nc3 Nf6 d4 g6
+Nf3 Nf6 g3 g6 Bg2 Bg7 O-O O-O d3 d6
+Nf3 Nf6 Nc3 d5 d4 e6
+e4 g6 Nf3 Bg7 Nc3 d6 d4 Nf6
 e4 c6 Nc3 Nf6 Nf3 d5 e5 Ne4
 e4 c6 Nc3 d5 Nf3 Bg4 h3 Bxf3 Qxf3 e6
 e4 c6 Nc3 d5 d4 dxe4 Nxe4 Nd7 Nf3 Ngf6

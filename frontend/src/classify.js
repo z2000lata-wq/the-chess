@@ -77,6 +77,11 @@ function allowsQueenFork(fen) {
     return !!hit;
   });
 }
+function attacksBigger(fen, sq) {
+  const p = position(fen);
+  p.side = -p.side;
+  return gen(p, true).some(m => m.f === sq && m.cap > 1 && VAL[m.cap] > VAL[Math.abs(p.b[sq])]);
+}
 export function classifyMove(fenBefore, san, fenAfter, history = [], budget = 130) {
   // в книге только проверенные линии, поэтому тактическая оценка не нужна
   if (BOOK.has(key(fenAfter))) return { label: 'book', reason: 'Книга: известная дебютная позиция' };
@@ -104,6 +109,8 @@ export function classifyMove(fenBefore, san, fenAfter, history = [], budget = 13
   const reply = position(fenAfter), taken = VAL[' pnbrqk'.indexOf(move.captured || ' ')];
   const net = Math.max(0, ...gen(reply, true).map(m => see(reply, m))) - taken;
   const evenTrade = !!move.captured && (net <= 0 || swap >= 0); // равный или выгодный размен не наказываем
+  // тихое нападение на более ценную фигуру без потери материала — не ошибка
+  if (!move.captured && net < 100 && cpLoss > 30 && cpLoss < 150 && attacksBigger(fenAfter, to)) return out('good', 'Активный ход: нападение на фигуру');
   const onMoved = exchange(reply, to) >= 100;
   // перевес остаётся подавляющим, а теряется лишь часть материала: это ошибка, но не зевок
   if (!evenTrade && onMoved && played >= 600 && net > 0 && net < 500 && cpLoss >= 150) return out('mistake', `Ошибка: ${explain(fenAfter)}`);
@@ -115,6 +122,8 @@ export function classifyMove(fenBefore, san, fenAfter, history = [], budget = 13
   // ход сразу отдаёт материал на поле, куда пошли (по SEE), и поиск это подтверждает
   const after = position(fenAfter), loss = exchange(after, to) - VAL[p.b[to] ? Math.abs(p.b[to]) : 0];
   if (!evenTrade && !hopeless && loss >= 100 && cpLoss >= 60 && drop < .16) return out('mistake', 'Ошибка: ход сразу отдаёт материал');
+  // без немедленной потери и без проигранной позиции это упущенный шанс, а не зевок
+  if (!evenTrade && !hopeless && drop >= .16 && net < 100 && played > -200) return out('mistake', 'Ошибка: был ход намного сильнее');
   if (!evenTrade && !hopeless && drop >= .16) return out('blunder', `Зевок: ${explain(fenAfter)}`);
   if (!evenTrade && !hopeless && drop >= .11 && net >= 100) return out('mistake', `Ошибка: ${explain(fenAfter)}`);
   if (!evenTrade && !hopeless && drop >= .07) return out('inaccuracy', 'Неточность: был ход заметно лучше');
@@ -137,11 +146,11 @@ export function classifyMove(fenBefore, san, fenAfter, history = [], budget = 13
     if (check && played > -MATED) return out('best', 'Шах, ведущий к мату');
     if (forks(after, to)) return out('great', 'Двойной удар: под боем сразу две цели');
     if (swap >= 300 && !recapture) return out('best', 'Тактика: выигрывает фигуру или ладью');
-    if (!check && threatensMate(fenAfter)) return out('great', 'Создаёт угрозу мата');
+    if (!check && before > .25 && threatensMate(fenAfter)) return out('great', 'Создаёт угрозу мата');
     if (!hopeless && cpLoss <= 10 && !recapture && !(move.captured && swap >= 0 && swap < 300)) {
-      if (quiet && gap >= 150) return out('great', 'Отличный ход: единственный сильный');
+      if (quiet && gap >= 150 && before > .25 && attacksBigger(fenAfter, to)) return out('great', 'Отличный ход: единственный сильный');
       if (check && gap >= 40) return out('best', 'Ключевой шах');
-      if (gap >= 100) return out('best', 'Явно лучший ход в позиции');
+      if (gap >= 100 && (!quiet || attacksBigger(fenAfter, to))) return out('best', 'Явно лучший ход в позиции');
     }
   }
   return cpLoss <= 25 ? out('excellent', 'Очень хороший ход') : out('good', 'Хороший ход');
