@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
+import Mark from './Mark.jsx';
+import { canPremove } from './premove.js';
 import Piece, { names } from './pieces.jsx';
 
 export function replay(moves) {
@@ -7,7 +9,7 @@ export function replay(moves) {
   moves.forEach(m => chess.move(m));
   return chess;
 }
-export default function Board({ moves, flip, own, premove, onPremove, onMove }) {
+export default function Board({ moves, flip, own, premove, onPremove, onMove, mark }) {
   const [sel, setSel] = useState(null), [drag, setDrag] = useState(null), [arrows, setArrows] = useState([]);
   const root = useRef(), right = useRef(null), dropped = useRef(null);
   const chess = replay(moves), last = chess.history({ verbose: true }).at(-1);
@@ -22,7 +24,7 @@ export default function Board({ moves, flip, own, premove, onPremove, onMove }) 
 
   const attempt = (from, to) => {
     if (!own || from === to) return;
-    if (!mine) onPremove({ from, to });
+    if (!mine) { if (canPremove(chess, from, to, own)) onPremove({ from, to }); }
     else if (chess.moves({ square: from, verbose: true }).some(m => m.to === to)) onMove(from, to);
   };
   const tap = sq => {
@@ -94,6 +96,7 @@ export default function Board({ moves, flip, own, premove, onPremove, onMove }) 
           style={dragged ? { '--x': `${drag.x}px`, '--y': `${drag.y}px` } : from && { '--dx': `${(at(from) % 8 - i % 8) * 100}%`, '--dy': `${(Math.floor(at(from) / 8) - Math.floor(i / 8)) * 100}%` }}>
           <Piece {...c.p} /></span>}
         {premove?.to === c.sq && piece(premove.from) && <span className="man planned"><Piece {...piece(premove.from)} /></span>}
+        {last?.to === c.sq && <Mark mark={mark} />}
       </button>;
     })}</div>
     <svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">

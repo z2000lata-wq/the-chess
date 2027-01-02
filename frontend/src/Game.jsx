@@ -3,6 +3,7 @@ import { Chess } from 'chess.js';
 import Board, { replay } from './Board.jsx';
 import { read, write } from './data.js';
 import Icon from './icons.jsx';
+import Mark from './Mark.jsx';
 import { botMove, LEVELS } from './bot.js';
 import { api, refresh } from './api.js';
 
@@ -82,6 +83,17 @@ export default function Game({ me, start, onExit, onBot }) {
   const active = online?.status === 'active';
   const over = online ? !active : chess.isGameOver();
   total.current = moves.length;
+  // в идущей онлайн-партии значки выключены: это была бы подсказка во время игры
+  const rated = online ? !active : start.kind === 'bot';
+  const [marks, setMarks] = useState({});
+  useEffect(() => {
+    if (!rated || !moves.length) return;
+    const worker = new Worker(new URL('./classify.worker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }) => setMarks(m => ({ ...m, [data.key]: data.result }));
+    worker.postMessage({ moves, done: Object.keys(marks) });
+    return () => worker.terminate();
+  }, [rated, moves.join(' ')]);
+  const markAt = i => rated ? marks[moves.slice(0, i + 1).join(' ')] : null;
   const live = view === null || view >= moves.length;
   const ply = live ? moves.length : view;
   const go = n => setView(n >= total.current ? null : Math.max(0, n));
@@ -97,7 +109,7 @@ export default function Game({ me, start, onExit, onBot }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  const cell = i => moves[i] ? <button className="ply" aria-current={ply === i + 1 ? 'step' : undefined} onClick={() => go(i + 1)}>{moves[i]}</button> : <span />;
+  const cell = i => moves[i] ? <button className="ply" aria-current={ply === i + 1 ? 'step' : undefined} onClick={() => go(i + 1)}>{moves[i]}<Mark mark={markAt(i)} /></button> : <span />;
 
 
   const move = (from, to) => {
@@ -167,7 +179,7 @@ export default function Game({ me, start, onExit, onBot }) {
   return <div className="game">
     <section className="stage">
       {player(color === 'w' ? 'b' : 'w')}
-      <Board moves={moves.slice(0, ply)} flip={color === 'b'} own={over || !live ? null : color} premove={premove} onPremove={setPremove} onMove={move} />
+      <Board moves={moves.slice(0, ply)} flip={color === 'b'} own={over || !live ? null : color} premove={premove} onPremove={setPremove} onMove={move} mark={ply ? markAt(ply - 1) : null} />
       {player(color)}
     </section>
     <aside className="card side">

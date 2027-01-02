@@ -162,3 +162,9 @@ fieldset .row{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.choice{
 .menu button:hover:enabled{background:#64242426;border-color:#642424;transform:translateY(-2px)}
 .menu button:hover .plate{background:#401717}
 @media(max-width:767px){.menu .plate{width:54px;height:54px}}
+
+/* значки ходов */
+.mark{width:18px;height:18px;flex:none}.mark circle{fill:#6f6a68}.mark text{fill:#fff;font:700 10px system-ui,sans-serif;text-anchor:middle}.mark path{fill:none;stroke:#fff;stroke-width:1.4;stroke-linejoin:round}
+.mark.brilliant circle{fill:#8a6400}.mark.great circle{fill:#a87f1f}.mark.best circle{fill:#642424}.mark.book circle{fill:#7a6458}
+.mark.inaccuracy circle{fill:#9a6030}.mark.mistake circle{fill:#b24a26}.mark.blunder circle{fill:#d32f2f}
+.ply{gap:6px}.ply .mark{pointer-events:auto}.sq>.mark{position:absolute;top:-5px;right:-5px;z-index:9;width:38%;height:38%;max-width:22px;max-height:22px;pointer-events:none}
