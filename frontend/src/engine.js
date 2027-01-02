@@ -106,16 +106,34 @@ export function evaluate(p) {
   }
   return score * p.side;
 }
+// SEE: сколько выигрывает сторона на ходу серией взятий на поле sq (можно остановиться в любой момент)
+export function exchange(p, sq) {
+  const takes = gen(p, true).filter(m => m.t === sq).sort((a, b) => VAL[Math.abs(p.b[a.f])] - VAL[Math.abs(p.b[b.f])] || Math.abs(p.b[a.f]) - Math.abs(p.b[b.f]));
+  for (const m of takes) {
+    if (!make(p, m)) continue;
+    const gain = Math.max(0, VAL[m.cap] - exchange(p, sq));
+    unmake(p);
+    return gain;
+  }
+  return 0;
+}
+export function see(p, m) {
+  if (!make(p, m)) return 0;
+  const result = VAL[m.cap] - exchange(p, m.t);
+  unmake(p);
+  return result;
+}
 const TIME = Symbol('time');
 export function createSearch(p, deadline) {
   let nodes = 0;
+  const killers = []; // тихие ходы, давшие отсечение на этой высоте
   const tick = () => { if (!(++nodes & 1023) && Date.now() > deadline()) throw TIME; };
   function quiet(alpha, beta, ply) {
     tick();
     const check = ply < 8 && inCheck(p);
     if (!check) {
       const stand = evaluate(p);
-      if (stand >= beta || ply > 10) return stand;
+      if (stand >= beta || ply > 16) return stand; // цепочки разменов доигрываются до конца
       alpha = Math.max(alpha, stand);
     }
     let legal = 0;
@@ -135,12 +153,14 @@ export function createSearch(p, deadline) {
     if (check && p.stack.length < 10) depth++; // продление на шахах
     if (depth <= 0) return quiet(alpha, beta, 0);
     let legal = 0;
-    for (const m of gen(p).sort((x, y) => y.order - x.order)) {
+    const height = p.stack.length, killer = killers[height];
+    const rank = m => m.order || (killer && m.f === killer.f && m.t === killer.t ? 50 : 0);
+    for (const m of gen(p).sort((x, y) => rank(y) - rank(x))) {
       if (!make(p, m)) continue;
       legal++;
       const v = -search(depth - 1, -beta, -alpha);
       unmake(p);
-      if (v >= beta) return v;
+      if (v >= beta) { if (!m.cap) killers[height] = m; return v; }
       alpha = Math.max(alpha, v);
     }
     return legal ? alpha : check ? -MATE + p.stack.length : 0;
